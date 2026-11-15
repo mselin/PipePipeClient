@@ -333,3 +333,33 @@ hunk is near ours. `download-fixes` and `player-memory` have no plan yet; they m
 - **Not fixed, seen while reading:** the blocked-channel `popBackStack` with saved state (C3);
   `LocalPlaylistManager.java:146` `get(0)` on a deleted playlist.
 - **Rebase:** 11 upstream files; all lines marked, new names fully qualified, no import hunks.
+
+## Amendment, 2026-12-15: upstream 110db45 removed "content not supported" from the channel page
+
+Upstream's error rework removed `ChannelFragment.isContentUnsupported()` and the branch of
+`updateTabs()` that used it; `updateTabs()` now always builds the tabs. The condition of the
+added `onResume` (C3) loses its second line and is one line:
+`if (currentInfo != null && tabAdapter != null && tabAdapter.getCount() == 0) {`.
+The method is 8 marked lines.
+
+## Amendment, 2026-12-26: upstream 18fbf59 replaced the long-press entries by `StreamAction`
+
+Upstream deleted `StreamDialogDefaultEntry.java`. The long-press menu and the multi-select
+toolbar now share `info_list/dialog/StreamAction.kt`, and part of fix 1a is upstream's:
+
+| Action | Upstream now | Fix 1a now |
+|---|---|---|
+| Enqueue | `StreamActionContext` takes `fragment.requireContext()` once, when the action starts | nothing; upstream's |
+| Download | runs the callback only `if (fragment.isAdded)` | the condition becomes `LatePage.usable(fragment)` |
+| Show channel details | the same `isAdded` test | the condition becomes `LatePage.usable(fragment)` |
+| Add to playlist | `it.show(fragment.parentFragmentManager, ..)` unguarded | `if (LatePage.usable(fragment)) it.show(..)` |
+
+`isAdded` stays true while the app is in the background with its state saved, where `show`
+and `commit` throw; that is the second column of the table in section C1, so the fork's test
+is kept. Three changed lines, all marked; `LatePage.ifUsable` is no longer called from this
+file (it still is from `crash-fixes-more`). The file count of this plan is unchanged (11),
+the marked lines in this file go from 13 to 3.
+
+Tests. `CrashFixesWiringTest.ac1_wiring_listActionsAreGuardedByLatePage` reads `StreamAction.kt`:
+exactly 3 marked lines, each with `LatePage.usable(fragment)`, no `if (fragment.isAdded)` left,
+and upstream's single `val context = fragment.requireContext()`.
