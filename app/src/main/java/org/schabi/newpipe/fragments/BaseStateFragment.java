@@ -89,6 +89,8 @@ public abstract class BaseStateFragment<I> extends BaseFragment implements ViewC
             errorPanelHelper.dispose();
             errorPanelHelper = null;
         }
+        emptyStateView = null; // ENH:release-views
+        loadingProgressBar = null; // ENH:release-views
     }
 
     private void onErrorAction(final ErrorAction action) {
