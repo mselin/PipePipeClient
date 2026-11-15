@@ -457,3 +457,12 @@ writes, the manifest's effect.
   upstream as unused, unsafe code**; `HookLinesTest` pins that the redirect is in place.
 - **Settings no longer travel with Android's backup** (Q2), and three smaller changes of
   behaviour (Q5).
+
+## Amendment, 2026-12-15: upstream's plugin cookie override
+
+Upstream `1616222` adds `plugin_override_cookies_key` and `plugin_override_cookies_value_key`
+(a plugin's own cookie override). They are stored in the plugin's own preferences file
+(`plugin_<id>`, `PluginAccountSettingsFragment.kt`), not in the default preferences, and an
+export reads the default preferences only (`ContentSettingsManager.kt:42,125`). So they cannot
+reach a backup; both are listed in `REVIEWED_NOT_LOGIN`. If upstream ever exports the plugin
+files, these two (and each plugin's login key) become login data.
