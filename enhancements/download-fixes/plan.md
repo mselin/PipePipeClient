@@ -347,6 +347,11 @@ only a loaded plugin defines (`MissionRecoveryInfo.deliveryMethodInfo` may be a 
 `giga/get/MissionRecoveryInfo.kt:25`; a plugin is code the user installed and already runs).
 Everything else is refused and the file is set aside and reported (section 2).
 
+Added after Q10: `okhttp3.internal.http2.ErrorCode`,
+`java.security.cert.CertPathValidatorException$BasicReason`, `java.security.cert.PKIXReason` and
+`java.security.cert.CertPath$CertPathRep`, which real error objects hold. Saving refuses a
+state the reader would refuse and keeps the previous one.
+
 Regressions to watch: a legitimate mission that holds a class outside the list is set aside
 at every start instead of loaded; the log names the class, the file is kept, and the list is
 extended. A downgrade to an older build finds no pending downloads. Backups are unchanged:
@@ -446,3 +451,17 @@ debug build trusts only system roots, so AC-1 is then shown by the instrumented 
   (`DownloadManager.java:571-573`, `HlsDownloader.kt:378`); the multi-threaded path stops with
   an error when a server answers 200 to a block request; backups still contain the state.
   Asked in Q3 and Q4.
+
+## Amendment, 2026-12-26: upstream c07ec64 merged two branches of the pending-state loader
+
+`DownloadManager.loadPendingMissions` now tests `if (mis == null || mis.storage == null)` and
+deletes the file in that one branch, restores the file handle before it looks at a finished
+mission, and has two deletes instead of three. The changed line of section 4 (the delete of an
+unreadable file) is therefore no longer a comment but
+`if (mis != null) sub.delete(); // ENH:download-fixes`: readable state without storage is
+deleted as upstream decides, an unreadable file stays where `readMission` moved it. Still 6
+marked lines in the file.
+
+Tests. `DownloadFixesWiringTest`: the line after the read is upstream's new condition;
+`ac2_wiring_managerNoLongerDeletesAnUnreadableFile` expects the guarded delete and one other
+bare `sub.delete();`.
