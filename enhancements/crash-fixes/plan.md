@@ -333,3 +333,11 @@ hunk is near ours. `download-fixes` and `player-memory` have no plan yet; they m
 - **Not fixed, seen while reading:** the blocked-channel `popBackStack` with saved state (C3);
   `LocalPlaylistManager.java:146` `get(0)` on a deleted playlist.
 - **Rebase:** 11 upstream files; all lines marked, new names fully qualified, no import hunks.
+
+## Amendment, 2026-12-15: upstream 110db45 removed "content not supported" from the channel page
+
+Upstream's error rework removed `ChannelFragment.isContentUnsupported()` and the branch of
+`updateTabs()` that used it; `updateTabs()` now always builds the tabs. The condition of the
+added `onResume` (C3) loses its second line and is one line:
+`if (currentInfo != null && tabAdapter != null && tabAdapter.getCount() == 0) {`.
+The method is 8 marked lines.
