@@ -53,7 +53,7 @@ enum class StreamAction(
         } else {
             val item = items.single()
             SparseItemUtil.fetchStreamInfoAndSaveToDatabase(context, item.serviceId, item.url) { info ->
-                if (fragment.isAdded) {
+                if (org.schabi.newpipe.enhancements.crashfixes.LatePage.usable(fragment)) { // ENH:crash-fixes
                     DownloadDialog.newInstance(context, info)
                         .show(fragment.childFragmentManager, "downloadDialog")
                 }
@@ -62,7 +62,7 @@ enum class StreamAction(
     }),
     APPEND_PLAYLIST(R.string.add_to_playlist, R.drawable.ic_playlist_add, toolbarOrder = 1, run = {
         disposables.add(PlaylistDialog.createCorrespondingDialog(context, entities) {
-            it.show(fragment.parentFragmentManager, "StreamAction@playlist")
+            if (org.schabi.newpipe.enhancements.crashfixes.LatePage.usable(fragment)) it.show(fragment.parentFragmentManager, "StreamAction@playlist") // ENH:crash-fixes
         })
     }),
     SHARE(R.string.share, run = {
@@ -91,7 +91,7 @@ enum class StreamAction(
     SHOW_CHANNEL_DETAILS(R.string.show_channel_details, singleOnly = true, run = {
         val item = items.single()
         SparseItemUtil.fetchUploaderUrlIfSparse(context, item.serviceId, item.url, item.uploaderUrl) {
-            if (fragment.isAdded) NavigationHelper.openChannelFragment(fragment, item, it)
+            if (org.schabi.newpipe.enhancements.crashfixes.LatePage.usable(fragment)) NavigationHelper.openChannelFragment(fragment, item, it) // ENH:crash-fixes
         }
     }),
     ADD_TO_FILTER_LIST(R.string.add_to_filter_list, run = {
