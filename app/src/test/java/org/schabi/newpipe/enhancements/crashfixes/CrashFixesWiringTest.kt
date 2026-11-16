@@ -24,7 +24,7 @@ import java.io.File
  *    | `QueueItemMenuUtil` | 5 | `:86` in `if { .. }` is 3 lines, `:64` and `:67` |
  *    | `SparseItemUtil` | 0 or 1 | step 1c is conditional, see [ac1_wiring_lateDeliveryOnlyTogetherWithItsHelper] |
  *    | `SearchFragment` | at least 1 | "9 lines", but the plan's code block has 5 |
- *    | `ChannelFragment` | 9 | the plan's code block has 9 lines |
+ *    | `ChannelFragment` | 8 | the plan's code block, as amended on 2026-12-15, has 8 lines |
  *    | `AudioReactor` | 7 | field 1, setter 3, guard 3 |
  *    | `Player` | at least 1 | "5 lines" for one statement, no line list |
  *    | `PlayerBroadcastReceiver` | 1 | "1 changed line" |
@@ -44,6 +44,9 @@ class CrashFixesWiringTest {
 
     private companion object {
         const val MARKER = "ENH:crash-fixes"
+
+        /** The marker of this package only: `ENH:crash-fixes-more` belongs to the follow-up package. */
+        val OWN_MARKER = Regex("ENH:crash-fixes(?![-\\w])")
         const val HELPERS = "java/org/schabi/newpipe/enhancements/crashfixes"
 
         const val STREAM_DIALOG_ENTRY = "java/org/schabi/newpipe/info_list/dialog/StreamDialogDefaultEntry.java"
@@ -77,7 +80,7 @@ class CrashFixesWiringTest {
 
     /** The marked lines of a file. */
     private inner class Marked(val ac: String, val path: String) {
-        val lines: List<String> = lines(ac, path).filter { it.contains(MARKER) }
+        val lines: List<String> = lines(ac, path).filter { OWN_MARKER.containsMatchIn(it) }
 
         /** Marked lines joined, without the marker comment and without whitespace. */
         val code: String = squeeze(
@@ -186,14 +189,13 @@ class CrashFixesWiringTest {
             .expectCode("startLoading(false);")
     }
 
-    /** AC-3: `ChannelFragment` gets the 9-line `onResume` of the plan, which rebuilds dropped tabs. */
+    /** AC-3: `ChannelFragment` gets the 8-line `onResume` of the plan (amendment of 2026-12-15), which rebuilds dropped tabs. */
     @Test
     fun ac3_wiring_channelFragmentRebuildsTabsOnResume() {
         Marked("AC-3", CHANNEL_FRAGMENT)
-            .expectCount(9, "plan C3: the new onResume method, comment line included")
+            .expectCount(8, "plan C3 as amended on 2026-12-15: the new onResume method, comment line included")
             .expectCode("@Override public void onResume() { super.onResume();")
-            .expectCode("if (currentInfo != null && tabAdapter != null && tabAdapter.getCount() == 0")
-            .expectCode("&& !isContentUnsupported()) { updateTabs(); } }")
+            .expectCode("if (currentInfo != null && tabAdapter != null && tabAdapter.getCount() == 0) { updateTabs(); } }")
     }
 
     /** AC-4, fix 4a: `AudioReactor` has the override (field 1, setter 3, guard 3 lines). */
