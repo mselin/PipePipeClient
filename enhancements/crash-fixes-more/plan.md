@@ -1041,3 +1041,36 @@ to them.
 `PLANNED_TOTAL` is 46, and `ac1_wiring_detailPage` checks both lines: the text, that each is the
 last argument of a `PlaylistDialog.createCorrespondingDialog(` call in a branch of
 `R.id.detail_controls_playlist_append`, and that the unguarded callback is gone.
+
+## Amendment, 2026-12-15: upstream fixed C3a itself
+
+Upstream `b6c708c` ("Adding videos to a playlist with a missing thumbnail crashes the app")
+guards the comparison in `PlaylistAppendDialog.java` with `TextUtils.isEmpty(playlist.thumbnailUrl)`.
+This package's one line there is dropped; the file is upstream's. A playlist without a
+thumbnail now takes the thumbnail of the added video (upstream's choice), where answer A6a
+had it stay without one. Marked lines: 45 in 11 upstream files. `ac3_wiring_appendDialog`
+pins upstream's guard and that the file carries no marked line; the instrumented test I1
+expects the added video's thumbnail.
+
+## Amendment, 2026-12-26: upstream removed the code behind C1f and C7
+
+- **C1f.** Upstream `18fbf59` deleted `util/selection/StreamSelectionActions.java`; the
+  multi-select toolbar runs `StreamAction.APPEND_PLAYLIST`, the same code as the long-press
+  menu. The parent feature guards that line (`crash-fixes` plan, amendment of the same date).
+  This package's two lines are dropped.
+- **C7.** Upstream `a3a6838` removed `handleItemsErrors` and `handleFeedNotAvailable` from
+  `FeedFragment.kt`, with the database lookup whose late result they received: a refresh no
+  longer opens a dialog per failed channel; it posts one notification, and only when every
+  channel failed. The two guards are dropped with the functions. AC-7 holds because the
+  late result no longer exists.
+
+Marked lines: **41 in 9 upstream files**. `CrashFixesMoreWiringTest`: `ac1_wiring_selection`
+pins that the deleted file stays deleted and that the parent's guard is on the playlist line of
+`StreamAction.kt`; `ac7_wiring_feedPage` pins that the feed page has no marked line of this
+package and that the two functions are gone; `PLANNED` and `PLANNED_TOTAL` follow.
+
+Also on 2026-12-26 (upstream `5c0c1cc`): upstream switched its log line for an error it
+drops (`App.java`, step 5 with the debug setting off) back on. `UndeliveredErrors` and its
+four marked lines are unchanged; an undeliverable error that this feature logs is still
+logged once, by this feature's line, and returns before upstream's. The differential test of
+the real handler now expects upstream's line for errors that are dropped.
