@@ -1041,3 +1041,13 @@ to them.
 `PLANNED_TOTAL` is 46, and `ac1_wiring_detailPage` checks both lines: the text, that each is the
 last argument of a `PlaylistDialog.createCorrespondingDialog(` call in a branch of
 `R.id.detail_controls_playlist_append`, and that the unguarded callback is gone.
+
+## Amendment, 2026-12-15: upstream fixed C3a itself
+
+Upstream `b6c708c` ("Adding videos to a playlist with a missing thumbnail crashes the app")
+guards the comparison in `PlaylistAppendDialog.java` with `TextUtils.isEmpty(playlist.thumbnailUrl)`.
+This package's one line there is dropped; the file is upstream's. A playlist without a
+thumbnail now takes the thumbnail of the added video (upstream's choice), where answer A6a
+had it stay without one. Marked lines: 45 in 11 upstream files. `ac3_wiring_appendDialog`
+pins upstream's guard and that the file carries no marked line; the instrumented test I1
+expects the added video's thumbnail.
