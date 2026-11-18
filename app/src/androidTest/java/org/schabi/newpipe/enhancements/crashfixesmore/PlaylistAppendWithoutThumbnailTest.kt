@@ -70,16 +70,16 @@ class PlaylistAppendWithoutThumbnailTest {
     }
 
     /**
-     * AC-3, both sentences: the add works for a playlist without thumbnail (no exception, the
-     * video is in the playlist), and the playlist stays without a thumbnail (answer A6a).
-     * Fails before the fix with the `NullPointerException`.
+     * AC-3: the add works for a playlist without thumbnail (no exception, the video is in the
+     * playlist). Since upstream `b6c708c` fixed this itself (plan, amendment of 2026-12-15) the
+     * playlist then gets the added video's thumbnail; before, by answer A6a, it stayed without.
      */
     @Test
     fun ac3_addToPlaylistWithoutThumbnail() {
         addSecondStream(playlistThumbnail = null)
         assertEquals(
-            "AC-3: a playlist without thumbnail stays without one after the add",
-            null,
+            "AC-3, upstream b6c708c: a playlist without thumbnail takes the added video's",
+            streams[1].thumbnailUrl,
             storedThumbnail()
         )
     }
