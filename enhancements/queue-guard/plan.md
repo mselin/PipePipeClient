@@ -1460,3 +1460,21 @@ it reads the Java file for P1-P6 (P3 and P4 are told apart by the
 branch of `onClick` they open, since their text is the same) and no longer names
 `DetailActions.kt`; `QueueGuardReportedCasesTest` reads P5 and P6 from the Java file. No plain
 function changed, so no other test changes. Device script: unchanged.
+
+## Amendment of 2026-12-26: upstream shares the stream actions between the long-press menu and multi-select
+
+Upstream `18fbf59` deleted `StreamDialogDefaultEntry.java` and `StreamSelectionActions.java`;
+the actions are now the enum `StreamAction` (`info_list/dialog/StreamAction.kt`), and
+`InfoItemDialog.Builder.create()` builds its list locally.
+
+- M1 keeps its one line, now `QG.addStreamDetailsEntry(target.getFragment(), entries); // ENH:queue-guard`
+  after `entries.addAll(remaining);` and before the `return`.
+- `FragmentTapActions` (3.3) no longer calls the entries' `action.onClick`. `StreamAction.execute`
+  re-applies the menu's visibility test, which would drop "Enqueue next" silently in cases where
+  the dialog offers it. The four actions call what upstream's entries call for one video:
+  `SparseItemUtil.fetchItemInfoIfSparse(context, item)` and then `NavigationHelper.enqueueOnPlayer`,
+  `enqueueNextOnPlayer`, `playOnBackgroundPlayer(context, queue, true)` or
+  `playOnPopupPlayer(context, queue, true)`.
+- The multi-select toolbar's actions stay unguarded, as before: they are explicit choices.
+
+Tests: unchanged; `QueueGuardWiringTest` still finds one marked line in `InfoItemDialog.java`.
