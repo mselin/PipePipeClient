@@ -328,7 +328,6 @@ public abstract class PlayQueue implements Serializable {
     private void appendInternal(@NonNull final List<PlayerMediaItem> items,
                                 final boolean autoQueued, final boolean enqueueNext) {
         final List<PlayerMediaItem> itemList = new ArrayList<>(items);
-        if (autoQueued) org.schabi.newpipe.enhancements.queueguard.QueueGuard.noteAutoQueued(itemList); // ENH:queue-guard
 
         if (!itemList.isEmpty() && !autoQueued && autoQueuedUuid != null
                 && streams.size() - 1 > getIndex()
