@@ -632,3 +632,87 @@ Three `code(feed-live-update):` commits; each builds alone.
 9. **Returning to the page during a refresh** restores the saved scroll position by index
    (`FeedFragment.kt:842-845`) on a list that may have grown above it, as a reload does
    today.
+
+## Amendment, 2026-11-25: on upstream 5.6.0
+
+Upstream 5.6.0 trims every stored batch itself (a `.map` with `forNotification()` right after
+`.doOnNext(DatabaseConsumer())`), and `subscription-scale` withdrew its own retention line and
+parameter from `FeedLoadManager.kt` (its plan, amendment of 2026-11-25). `startLoading` now
+returns `Single<List<FeedUpdateInfo>>`. None of this changes this feature's three lines there:
+
+- `batchStored()` stays directly after `.doOnNext(DatabaseConsumer())`, so it still counts a
+  batch only once its transaction has committed, and before upstream's trimming.
+- `started(groupId)` and `ended()` stay the last two operators of the chain.
+
+For the wiring test: `subscription-scale` has no marked line left in `FeedLoadManager.kt`, and
+the order to pin there is `DatabaseConsumer`, `batchStored()`, upstream's `forNotification()`,
+`.toList()`.
+
+## Amendment, 2026-12-11: on upstream 7cdb1ff (5.6.2)
+
+Upstream changed the feed page itself (`7cdb1ff`): during a refresh the list stays visible,
+the full-screen progress display (centre text and bar) is gone, the page's `isRefreshing`
+flag is gone, taps and the long press no longer test it, and `handleProgressState()` takes
+no argument and only turns the pull indicator on. Progress is shown by the notification.
+
+What that means for this feature:
+
+- AC-1 (list not hidden) and AC-4 (taps, long press) now hold in upstream's own code. The
+  two listeners were never edited and still are not.
+- AC-2, AC-3, AC-5, AC-7, AC-9 are still this feature's: upstream keeps the old list but
+  does not fill it in per stored batch, shows no counts above the list, and announces
+  progress to every open feed page.
+- AC-6: "the progress display of today" is now upstream's pull indicator. A page with
+  nothing to show (`items == null`) gets exactly what upstream shows; `handleProgressState`
+  carries no marked line.
+
+`local/feed/FeedFragment.kt` is now 6 added, 6 changed (was 7 added, 5 changed); the total
+of 12 marked lines is unchanged. Section 8 reads as follows for the lines that moved:
+
+- `+` `liveRefresh` property: directly after `private var updatePullToRefreshOnResume = false`
+  (the line it used to follow, `private var isRefreshing = false`, no longer exists).
+- `~` in `hideLoading()`: upstream's last line `feedBinding.swipeRefreshLayout.isRefreshing = false`
+  -> `feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // ENH`. It follows
+  `feedBinding.refreshRootView.animate(true, 200)`.
+- `~` in `handleResult` (replaces the added first line of `handleProgressState`, which can
+  no longer see the state):
+  `is FeedState.ProgressState -> handleProgressState()` ->
+  `is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // ENH`
+- `+` `handleLiveProgress`, three lines, directly after the `}` that closes
+  `handleProgressState`, as before.
+
+Section 6.1: where it says `isRefreshing == false` switches taps back on, read "nothing
+switches them off". Section 11 (merge check): the `onVideoTap` line of `queue-guard` needs
+no such condition any more.
+
+`refresh-cooldown` pins these lines in its own wiring test and follows this amendment.
+
+## Amendment, 2026-12-26: on upstream 5c0c1cc
+
+Upstream `a3a6838` and `b9bff04` reworked the reporting of a refresh:
+
+- `FeedEventManager` has two events, `IdleEvent` and `ProgressEvent`. `SuccessResultEvent`,
+  `ErrorResultEvent` and `reset()` are gone. `startLoading` wraps the old chain (now
+  `private fun load(...)`) and posts `IdleEvent` when it terminates, failed or not.
+- `FeedState.ErrorState` and `LoadedState.itemsErrors` are gone, and with them
+  `handleErrorState`, `handleItemsErrors` and the dialogs of `FeedFragment`.
+
+What follows for this feature:
+
+- Section 5.2: `EventKind` is `IDLE, PROGRESS`; `Show` is `LOADED, PROGRESS, NOTHING`;
+  `Display` loses `ERROR`. Rows 2 and 3 of the decision table (a concerned success or
+  error) are removed; rows 7 and 8 apply to `PROGRESS` only. The end of a refresh is row 1:
+  `IDLE -> LOADED, rebuild`, for every page, concerned or not. Risk 6 (the final state
+  twice) is unchanged in kind: a count that leaves the pace operator after the idle event
+  rebuilds once more.
+- Section 8, `FeedViewModel.kt`: still 3 added, 3 changed. The changed line is now
+  `val streamItems = if (event is IdleEvent)` -> `if (live.rebuild) // ENH`. The `when` has
+  two branches; nothing is reset.
+- Section 8, `FeedLoadManager.kt`: still 3 added, all in `load`: `batchStored()` directly
+  after `.doOnNext(DatabaseConsumer(results))`, `started(groupId)` and `ended()` as the
+  last two operators of `load`'s chain. `ended()` therefore runs before `startLoading`
+  posts the idle event, as it ran before the result event.
+- Section 10.4 (failure): no error state; the page shows its list, loaded.
+- `FeedFragment.kt`: unchanged, 6 added, 6 changed.
+
+`refresh-cooldown` and `refresh-queue` follow in their own amendments of this date.
