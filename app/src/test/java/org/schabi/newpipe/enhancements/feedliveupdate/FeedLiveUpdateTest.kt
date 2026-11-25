@@ -12,10 +12,8 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.schabi.newpipe.local.feed.service.FeedEventManager
-import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ErrorResultEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.IdleEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ProgressEvent
-import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.SuccessResultEvent
 import org.schabi.newpipe.util.DEFAULT_THROTTLE_TIMEOUT
 import java.util.concurrent.TimeUnit
 
@@ -232,11 +230,11 @@ class FeedLiveUpdateTest {
         assertEquals(PACE, hand.rebuilds[2].at - hand.rebuilds[1].at)
         assertEquals(table, hand.last.rows)
 
-        val end = SuccessResultEvent(listOf(IllegalStateException("channel gone")))
+        val end = IdleEvent
         scheduler.advanceMillis(50)
         source.onNext(end)
         assertEquals("AC-2, AC-8: the end rebuilds at once, whatever the pace", 4, hand.rebuilds.size)
-        assertSame("AC-8: the state is made from the success event, with its errors", end, hand.last.shownAs)
+        assertSame("AC-8: the state is the loaded state", IdleEvent, hand.last.shownAs)
         assertEquals(4, hand.queries)
     }
 
@@ -341,7 +339,7 @@ class FeedLiveUpdateTest {
         val before = hand.rebuilds.size
 
         scheduler.advanceMillis(500)
-        source.onNext(SuccessResultEvent())
+        source.onNext(IdleEvent)
 
         assertEquals(before + 1, hand.rebuilds.size)
         assertTrue("AC-2: the final list has the last batch", hand.last.rows!!.contains(last))
@@ -361,12 +359,12 @@ class FeedLiveUpdateTest {
         source.onNext(ProgressEvent(1, 1))
         val before = hand.rebuilds.size
 
-        source.onNext(SuccessResultEvent())
+        source.onNext(IdleEvent)
         assertEquals("with no batch stored at all (every channel was up to date)", before + 1, hand.rebuilds.size)
 
         // The stale result event of plan section 1: the page keeps it as its latest event, and every later item is another end.
-        source.onNext(SuccessResultEvent())
-        assertEquals("END rebuilds on every item, exactly as today (plan 5.2)", before + 2, hand.rebuilds.size)
+        source.onNext(IdleEvent)
+        assertEquals("idle rebuilds on every item, exactly as upstream (plan 5.2)", before + 2, hand.rebuilds.size)
     }
 
     @Test
@@ -378,7 +376,7 @@ class FeedLiveUpdateTest {
         val before = hand.rebuilds.size
         scheduler.advanceMillis(5)
 
-        source.onNext(SuccessResultEvent())
+        source.onNext(IdleEvent)
 
         assertEquals("AC-2: the end is not paced", before + 1, hand.rebuilds.size)
         assertEquals(5L, hand.rebuilds[before].at - hand.rebuilds[before - 1].at)
@@ -443,7 +441,7 @@ class FeedLiveUpdateTest {
         scheduler.advanceMillis(2_000)
         storeBatch() // waits; 120 ms of the period are left
         scheduler.advanceMillis(100)
-        val end = SuccessResultEvent()
+        val end = IdleEvent
         source.onNext(end)
 
         val decision = hand.decide(end) // decided before the period ends
@@ -477,7 +475,7 @@ class FeedLiveUpdateTest {
         scheduler.advanceMillis(2_000)
         storeBatch() // waits; 120 ms of the period are left
         scheduler.advanceMillis(100)
-        val end = SuccessResultEvent(listOf(IllegalStateException("channel gone")))
+        val end = IdleEvent
         source.onNext(end)
         val before = hand.delivered.size
 
@@ -601,14 +599,11 @@ class FeedLiveUpdateTest {
         source.onNext(ProgressEvent(PROCESSING))
         assertFalse(hand.last.passed)
 
-        source.onNext(SuccessResultEvent(listOf(IllegalStateException("of group 9"))))
-        assertFalse("AC-7: the result is not this page's: it posts nothing, so it does not consume it", hand.last.passed)
-        assertFalse(hand.live.rebuild)
-
-        source.onNext(ErrorResultEvent(IllegalStateException("of group 9")))
-        assertFalse("AC-7: nor is the failure", hand.last.passed)
-
         assertEquals("AC-7: one query, for opening the page", 1, hand.queries)
+
+        source.onNext(IdleEvent)
+        assertTrue("the end, failed or not, is upstream's idle: every page reloads once", hand.last.passed && hand.live.rebuild)
+        assertEquals(2, hand.queries)
     }
 
     /** AC-7: a page not concerned still obeys its user: the "show watched" switch reloads, shown as idle. */
@@ -616,7 +611,7 @@ class FeedLiveUpdateTest {
     fun ac7_aPageNotConcerned_stillReloadsForItsUser() {
         log.started(GROUP_B)
         val hand = Hand(GROUP_A)
-        val foreign = SuccessResultEvent(listOf(IllegalStateException("of group 9")))
+        val foreign = ProgressEvent(3, 40)
         source.onNext(foreign)
         assertSame(IdleEvent, hand.last.shownAs)
         source.onNext(foreign)
@@ -626,7 +621,7 @@ class FeedLiveUpdateTest {
         source.onNext(foreign)
 
         assertTrue(hand.last.passed && hand.last.rebuild)
-        assertSame("AC-7: without the foreign errors and without consuming the result", IdleEvent, hand.last.shownAs)
+        assertSame("AC-7: shown as loaded, without the foreign progress", IdleEvent, hand.last.shownAs)
     }
 
     /** AC-7: "A refresh of a group concerns the 'All' page": the same refresh, seen from "All". */
@@ -643,10 +638,10 @@ class FeedLiveUpdateTest {
         storeBatch()
         assertTrue("batches rebuild", hand.last.rebuild)
 
-        val end = SuccessResultEvent(listOf(IllegalStateException("of group 9")))
+        val end = IdleEvent
         source.onNext(end)
         assertTrue(hand.last.passed && hand.last.rebuild)
-        assertSame("and the result is its result, errors included", end, hand.last.shownAs)
+        assertSame("and the end is the loaded state", IdleEvent, hand.last.shownAs)
     }
 
     /** AC-7: a group refresh seen from that group's page. */
@@ -660,7 +655,7 @@ class FeedLiveUpdateTest {
         assertSame(tick, hand.last.shownAs)
         storeBatch()
         assertTrue(hand.last.rebuild)
-        val end = SuccessResultEvent()
+        val end = IdleEvent
         source.onNext(end)
         assertSame(end, hand.last.shownAs)
     }
@@ -676,7 +671,7 @@ class FeedLiveUpdateTest {
         assertSame(tick, hand.last.shownAs)
         storeBatch()
         assertTrue(hand.last.rebuild)
-        val end = SuccessResultEvent()
+        val end = IdleEvent
         source.onNext(end)
         assertSame(end, hand.last.shownAs)
     }
@@ -690,11 +685,11 @@ class FeedLiveUpdateTest {
         source.onNext(ProgressEvent(1, 1))
         log.ended()
 
-        val end = SuccessResultEvent()
+        val end = IdleEvent
         source.onNext(end)
 
         assertSame(end, mine.last.shownAs)
-        assertFalse(other.last.passed)
+        assertTrue("upstream's idle reaches every page, also one the refresh did not concern", other.last.passed)
     }
 
     /**
@@ -719,23 +714,21 @@ class FeedLiveUpdateTest {
 
     // ---- error (AC-11) ----
 
-    /** AC-11, plan 10.4: a failed refresh on a concerned page: the error event unchanged, no query. */
+    /** AC-11, plan 10.4 as amended on 2026-12-26: a failed refresh ends with upstream's idle, like any other: loaded, with a query. */
     @Test
-    fun ac11_anError_onAConcernedPage_isPassedUnchangedWithoutRebuild() {
+    fun ac11_aFailedRefresh_onAConcernedPage_endsLoadedWithARebuild() {
         val hand = loadedPage()
-        val shown = hand.last.rows
         log.started(ALL)
         source.onNext(ProgressEvent(1, 40))
         val before = hand.queries
-        val failure = ErrorResultEvent(IllegalStateException("database"))
 
-        source.onNext(failure)
+        log.ended()
+        source.onNext(IdleEvent)
 
         assertTrue(hand.last.passed)
-        assertFalse("no query for an error, as today", hand.last.rebuild)
-        assertSame(failure, hand.last.shownAs)
-        assertSame("the kept rows stay", shown, hand.last.rows)
-        assertEquals(before, hand.queries)
+        assertTrue("the end shows the final state", hand.last.rebuild)
+        assertSame(IdleEvent, hand.last.shownAs)
+        assertEquals(before + 1, hand.queries)
     }
 
     // ---- rows and items (plan 5.2, "the other members") ----
@@ -765,7 +758,7 @@ class FeedLiveUpdateTest {
         assertSame(queried, live.rows(arrayListOf()))
 
         val requeried = listOf(Row(3), Row(1), Row(2))
-        assertTrue(live.next(SuccessResultEvent(), true))
+        assertTrue(live.next(IdleEvent, true))
         assertSame("a rebuild replaces it", requeried, live.rows(requeried))
     }
 

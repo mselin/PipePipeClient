@@ -60,13 +60,13 @@ class FeedLiveWiringTest {
             FEED_FRAGMENT to 12
         )
 
-        /** `subscription-scale`'s marked lines in the same files, whole (its plan, sections 3 and 5.2). */
+        /**
+         * `subscription-scale`'s marked lines in the same files, whole (its plan, section 5.2; its
+         * section 3 is withdrawn since upstream 5.6.0, so `FeedLoadManager.kt` carries none).
+         */
         val PARENT_LINES = linkedMapOf(
             FEED_STATE to emptyList(),
-            FEED_LOAD_MANAGER to listOf(
-                "retainNewStreams: Boolean = false, // $PARENT",
-                ".map { batch -> ${PARENT_P}FeedResultRetention.retain(batch, retainNewStreams) } // $PARENT"
-            ),
+            FEED_LOAD_MANAGER to emptyList(),
             FEED_VIEW_MODEL to listOf(
                 "private val onScreenGate = ${PARENT_P}OnScreenGate() // $PARENT",
                 ".let { onScreenGate.gate(it) } // $PARENT",
@@ -168,9 +168,9 @@ class FeedLiveWiringTest {
             file.one("val maxProgress: Int = -1,"), items, file.plain(") : FeedState()").first()
         )
         file.expectOrder("it is ProgressState's", file.one("data class ProgressState("), items, file.one("data class LoadedState("))
-        // LoadedState and ErrorState are unchanged (plan 5.1).
+        // LoadedState is unchanged (plan 5.1); upstream removed ErrorState (amendment of 2026-12-26).
         file.one("val items: List<StreamItem>,")
-        file.one("val error: Throwable? = null")
+        assertEquals("upstream has no error state any more", 0, Sources.count(file.all.joinToString("\n"), "ErrorState"))
     }
 
     // ---- FeedLoadManager.kt: 3 added ----
@@ -189,18 +189,18 @@ class FeedLiveWiringTest {
 
         file.expectAdjacent(
             "AC-2: `batchStored()` is \"reached only when the transaction has committed\": directly after the DatabaseConsumer",
-            file.one(".doOnNext(DatabaseConsumer())"), batch
+            file.one(".doOnNext(DatabaseConsumer(results))"), batch
         )
         file.expectOrder("the batch is counted before the results are collected", batch, file.one(".toList()"), post)
         file.expectAdjacent(
-            "AC-7: started(groupId) and ended() are the last two operators of startLoading's chain, after postProcessFeed()",
+            "AC-7: started(groupId) and ended() are the last two operators of the loading chain (`load`, since upstream a3a6838), after postProcessFeed()",
             post, started, ended
         )
         assertEquals("AC-7: the chain ends with ended(): the function closes after it", "}", file.squeezed[ended + 1])
-        file.expectIn("startLoading", batch).expectIn("startLoading", started).expectIn("startLoading", ended)
+        file.expectIn("load", batch).expectIn("load", started).expectIn("load", ended)
         // The events stay anonymous (plan section 4): no group id in a posted event.
         assertEquals(
-            "plan section 4: the four places that post an event are not edited",
+            "plan section 4: the places that post an event are not edited (four; the end is the idle event of startLoading)",
             4,
             Sources.count(file.all.joinToString("\n"), "FeedEventManager.postEvent(")
         )
@@ -260,7 +260,7 @@ class FeedLiveWiringTest {
             "is ProgressEvent -> FeedState.ProgressState(event.currentProgress, event.maxProgress, event.progressMessage, " +
                 "live.items(listFromDB) { e -> StreamItem(e) })"
         )
-        file.expectGone("val streamItems = if (event is SuccessResultEvent || event is IdleEvent)", "changed one for one")
+        file.expectGone("val streamItems = if (event is IdleEvent)", "changed one for one")
             .expectGone("CombineResultDataHolder(event, streamItems, notLoadedCount, oldestUpdate)", "changed one for one")
             .expectGone(
                 "is ProgressEvent -> FeedState.ProgressState(event.currentProgress, event.maxProgress, event.progressMessage)",
@@ -279,19 +279,15 @@ class FeedLiveWiringTest {
             file.one("arrayListOf()")
         )
         file.expectOrder("the holder is the map's result", file.one("arrayListOf()"), holder, file.one(".observeOn(AndroidSchedulers.mainThread())"))
-        // Plan section 8: ":74, :76-77 and :81-83 (reset()) stay: they now see the event shownAs returned and the kept rows".
+        // Amendment of 2026-12-26: upstream has two events; the end of a refresh is its idle event.
         file.expectAdjacent(
-            "the three other states are made as today, around the progress state",
+            "the loaded state is made as upstream makes it, before the progress state",
             file.one("is IdleEvent -> FeedState.LoadedState(listFromDB.map { e -> StreamItem(e) }, oldestUpdate, notLoadedCount)"),
-            progress,
-            file.one("is SuccessResultEvent -> FeedState.LoadedState(listFromDB.map { e -> StreamItem(e) }, oldestUpdate, notLoadedCount, event.itemsErrors)"),
-            file.one("is ErrorResultEvent -> FeedState.ErrorState(event.error)")
+            progress
         )
-        file.expectAdjacent(
-            "AC-8: a result is consumed as today",
-            file.one("if (event is ErrorResultEvent || event is SuccessResultEvent) {"),
-            file.one("FeedEventManager.reset()")
-        )
+        val text = file.all.joinToString("\n")
+        assertEquals("upstream's result events are gone", 0, Sources.count(text, "ResultEvent ->"))
+        assertEquals("and with them the reset", 0, Sources.count(text, "FeedEventManager.reset()"))
     }
 
     // ---- FeedFragment.kt: 6 added, 6 changed (plan, amendment of 2026-12-11) ----
@@ -330,8 +326,8 @@ class FeedLiveWiringTest {
         assertEquals("it is the last line of hideLoading", "}", file.squeezed[indicator + 1])
         val untouched = file.plain("feedBinding.swipeRefreshLayout.isRefreshing = false")
         assertEquals(
-            "AC-11: the two other places that turn the indicator off (showEmptyState, handleError) are not edited",
-            listOf("showEmptyState", "handleError"),
+            "AC-11: the other place that turns the indicator off (showEmptyState) is not edited; upstream removed handleError on 2026-12-26",
+            listOf("showEmptyState"),
             untouched.map { file.functionAround(it) }
         )
         assertEquals(
@@ -436,8 +432,7 @@ class FeedLiveWiringTest {
             "the \"Not loaded: n\" line",
             file.one("val feedsNotLoaded = loadedState.notLoadedCount > 0"), notLoaded, file.one("if (feedsNotLoaded) {")
         )
-        // AC-8: the rest of the end is as today.
-        file.one("handleItemsErrors(loadedState.itemsErrors)")
+        // AC-8: the rest of the end is as today (upstream dropped the per-channel error dialogs on 2026-12-26).
         file.one("oldestSubscriptionUpdate = loadedState.oldestUpdate")
     }
 
@@ -584,7 +579,11 @@ class FeedLiveWiringTest {
         }
     }
 
-    /** The place of `subscription-scale`'s lines that this feature builds on: the gate before the throttle and the query, the retention after the store. */
+    /**
+     * The place of `subscription-scale`'s lines that this feature builds on: the gate before the
+     * throttle and the query. In the loader (plan amendment of 2026-11-25) the batch is counted
+     * after it is stored and before upstream's own trimming of the results.
+     */
     @Test
     fun unchanged_subscriptionScalesLinesAreWhereTheyWere() {
         val model = Marked("subscription-scale", FEED_VIEW_MODEL)
@@ -604,9 +603,10 @@ class FeedLiveWiringTest {
         )
         val loader = Marked("subscription-scale", FEED_LOAD_MANAGER)
         loader.expectOrder(
-            "the batch is slimmed after it is stored and before the results are collected",
-            loader.one(".doOnNext(DatabaseConsumer())"),
-            loader.one(".map { batch -> ${PARENT_P}FeedResultRetention.retain(batch, retainNewStreams) } // $PARENT"),
+            "stored, counted, then trimmed by upstream (`forNotification()`), then collected",
+            loader.one(".doOnNext(DatabaseConsumer(results))"),
+            loader.marked(".doOnNext { ${P}FeedRefreshLog.app.batchStored() }"),
+            loader.all.indexOfFirst { it.contains("forNotification()") },
             loader.one(".toList()")
         )
         val fragment = Marked("subscription-scale", FEED_FRAGMENT)

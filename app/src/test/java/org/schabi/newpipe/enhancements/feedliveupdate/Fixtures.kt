@@ -8,10 +8,8 @@ import io.reactivex.rxjava3.schedulers.TestScheduler
 import org.junit.Assert.fail
 import org.schabi.newpipe.enhancements.subscriptionscale.OnScreenGate
 import org.schabi.newpipe.local.feed.service.FeedEventManager
-import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ErrorResultEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.IdleEvent
 import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.ProgressEvent
-import org.schabi.newpipe.local.feed.service.FeedEventManager.Event.SuccessResultEvent
 import org.schabi.newpipe.util.DEFAULT_THROTTLE_TIMEOUT
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -39,35 +37,22 @@ internal data class Row(val id: Long, val group: Long = GROUP_A)
 internal class RowItem(val row: Row)
 
 /**
- * A stand-in for `FeedEventManager` (`FeedEventManager.kt:9-27`), which is one object for the
- * whole app and cannot be used by tests that run side by side. Same behaviour, line for line:
- * a subscriber gets `IdleEvent` and then the latest event, and [reset] posts `IdleEvent` while
- * [events] filters it out, so a page that is subscribed keeps the result event as its latest.
+ * A stand-in for `FeedEventManager`, which is one object for the whole app and cannot be used
+ * by tests that run side by side. Same behaviour: a holder that starts with `IdleEvent` and
+ * gives every subscriber the latest event and then each new one. Since upstream `a3a6838`
+ * there are two events only; the end of a refresh is the loader posting `IdleEvent`.
  */
 internal class FakeEvents {
-    private val processor = BehaviorProcessor.create<FeedEventManager.Event>()
-    private val ignoreUpstream = AtomicBoolean()
-    private val eventsFlowable = processor.startWithItem(IdleEvent)
-
-    /** How often a page consumed a result (`FeedViewModel.kt:81-83`). */
-    var resets = 0
-        private set
+    private val processor = BehaviorProcessor.createDefault<FeedEventManager.Event>(IdleEvent).toSerialized()
 
     fun post(event: FeedEventManager.Event) = processor.onNext(event)
 
-    fun events(): Flowable<FeedEventManager.Event> = eventsFlowable.filter { !ignoreUpstream.get() }
-
-    fun reset() {
-        resets++
-        ignoreUpstream.set(true)
-        post(IdleEvent)
-        ignoreUpstream.set(false)
-    }
+    fun events(): Flowable<FeedEventManager.Event> = processor
 }
 
 /**
  * The loader and the database, as far as a feed page sees them: the events it posts
- * (`FeedLoadManager.kt:263-305`), the report to the [FeedRefreshLog] the plan adds (section 8:
+ * (`FeedLoadManager.kt`), the report to the [FeedRefreshLog] the plan adds (section 8:
  * `started` on subscription, `batchStored` after each transaction, `ended` when it terminates),
  * the rows the 500-row query returns, and the two small Room queries that re-emit after every
  * batch (plan section 1).
@@ -98,26 +83,28 @@ internal class FakeLoader(val log: FeedRefreshLog, val events: FakeEvents) {
         if (roomEmits) smallQueries.onNext(++writes)
     }
 
-    /** `postProcessFeed()`: "Processing feed…" twice, then the result; the chain then terminates. */
-    fun succeed(errors: List<Throwable> = emptyList()) {
+    /**
+     * The end of a refresh that stored its results: `postProcessFeed()` posts "Processing feed…"
+     * twice, the chain terminates, and `startLoading`'s `doOnEvent` posts "idle".
+     */
+    fun succeed() {
         events.post(ProgressEvent(PROCESSING))
         events.post(ProgressEvent(PROCESSING))
-        events.post(SuccessResultEvent(errors))
         log.ended()
+        events.post(IdleEvent)
     }
 
-    /** `FeedLoadService.handleError`: the chain has terminated, then the error event is posted. */
-    fun fail(error: Throwable) {
+    /** A refresh that failed: the chain terminates and the same `doOnEvent` posts "idle"; the error goes to a notification. */
+    fun fail() {
         log.ended()
-        events.post(ErrorResultEvent(error))
+        events.post(IdleEvent)
     }
 }
 
 /** What a page was told to show (`FeedState`, with the field plan 5.1 adds to the progress state). */
 internal sealed class Shown {
-    data class Loaded(val items: List<RowItem>, val errors: List<Throwable>) : Shown()
+    data class Loaded(val items: List<RowItem>) : Shown()
     data class Progress(val current: Int, val max: Int, val message: Int, val items: List<RowItem>?) : Shown()
-    data class Error(val error: Throwable) : Shown()
 }
 
 /**
@@ -131,7 +118,7 @@ internal sealed class Shown {
  *     .throttleLatest(120 ms)
  *     .filter { live.next(it.t1, it.t2) }         // ENH:feed-live-update
  *     .map { if (live.rebuild) query; live.shownAs(event), live.rows(streamItems) }
- *     .subscribe { state; reset() after a result }
+ *     .subscribe { state }
  * ```
  *
  * Not modelled: the threads (everything runs on the test thread, in the order of the chain;
@@ -202,13 +189,10 @@ internal class Page(
         }
         .subscribe { (event, listFromDB) ->
             val state = when (event) {
-                is IdleEvent -> Shown.Loaded(listFromDB.map { item(it) }, emptyList())
+                is IdleEvent -> Shown.Loaded(listFromDB.map { item(it) })
                 is ProgressEvent -> Shown.Progress(event.currentProgress, event.maxProgress, event.progressMessage, live.items(listFromDB) { item(it) })
-                is SuccessResultEvent -> Shown.Loaded(listFromDB.map { item(it) }, event.itemsErrors)
-                is ErrorResultEvent -> Shown.Error(event.error)
             }
             states += state
-            if (event is ErrorResultEvent || event is SuccessResultEvent) loader.events.reset()
             handleResult(state)
         }
 
@@ -226,7 +210,6 @@ internal class Page(
                     show(items)
                 }
             }
-            is Shown.Error -> Unit
         }
     }
 

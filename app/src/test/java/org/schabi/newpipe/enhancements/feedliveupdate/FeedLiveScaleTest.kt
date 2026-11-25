@@ -103,7 +103,6 @@ class FeedLiveScaleTest {
         assertTrue("AC-2: the page ends in the loaded state", outcome.page.last is Shown.Loaded)
         assertEquals("AC-2: the final list has the video of every batch", BATCHES, outcome.page.ids.size)
         assertEquals(outcome.loader.rowsOf(outcome.page.groupId).map { it.id }, outcome.page.ids)
-        assertEquals("AC-8: the result is consumed once", 1, outcome.events.resets)
     }
 
     /** AC-2, table row 1: a refresh that takes minutes, a batch every 5 s: each batch is shown. 80 + 1, and 1 for opening. */
@@ -194,7 +193,6 @@ class FeedLiveScaleTest {
             assertEquals("AC-10: no state", 1, outcome.page.states.size)
             assertEquals("AC-10: no pace timer", 0, outcome.pace.alive)
             assertFalse("AC-10: no observer of the small queries", outcome.loader.smallQueries.hasSubscribers())
-            assertEquals("the result waits for the page", 0, outcome.events.resets)
         }
     }
 
@@ -207,20 +205,19 @@ class FeedLiveScaleTest {
         assertTrue("AC-10: no rebuild after leaving (plus at most the item already in the 120 ms throttle)", outcome.during.all { it <= 5_120 })
         assertEquals(0, outcome.final)
         assertEquals(0, outcome.pace.alive)
-        assertEquals(0, outcome.events.resets)
     }
 
-    /** AC-7: "not concerned: 0". The same refresh for group 9, watched from the page of group 7. */
+    /** AC-7: "not concerned: 0" during the refresh; its end is upstream's idle, one reload. The same refresh for group 9, watched from the page of group 7. */
     @Test
-    fun ac7_group1600_seenFromAnotherGroupsPage_doesNothing() {
+    fun ac7_group1600_seenFromAnotherGroupsPage_doesNothingUntilTheEnd() {
         for (rate in listOf(5_000L, 333L)) {
             val outcome = refresh(GROUP_A, GROUP_B, successAt = rate * BATCHES + 5_000) { it * rate }
 
             assertEquals(1, outcome.opening)
             assertEquals("AC-7: no reload during the refresh (a batch every $rate ms)", 0, outcome.during.size)
-            assertEquals("AC-7: and none for its end", 0, outcome.final)
-            assertEquals("AC-7: no progress: the page shows its one loaded state", 1, outcome.page.states.size)
-            assertEquals("AC-7: the result is not consumed", 0, outcome.events.resets)
+            assertEquals("the end: one reload, as upstream does on idle", 1, outcome.final)
+            assertEquals("AC-7: no progress: the page shows its loaded state, and again at the end", 2, outcome.page.states.size)
+            assertTrue(outcome.page.states.all { it is Shown.Loaded })
         }
     }
 
