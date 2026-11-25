@@ -159,9 +159,9 @@ class FeedLivePageTest {
         assertEquals(43, page.ids.size)
     }
 
-    /** AC-2, AC-8: "When the refresh ends the list shows the final state, as it does today", with the errors, and the result is consumed once. */
+    /** AC-2, AC-8: "When the refresh ends the list shows the final state, as it does today", once. */
     @Test
-    fun ac8_theEnd_showsTheFinalListWithTheErrors_once() {
+    fun ac8_theEnd_showsTheFinalList_once() {
         someStoredVideos()
         val page = page(ALL)
         loader.start(ALL)
@@ -170,24 +170,19 @@ class FeedLivePageTest {
         loader.storeBatch(loader.newRows(2))
         scheduler.advanceMillis(500)
         loader.storeBatch(loader.newRows(2)) // waits for the pace
-        val gone = IllegalStateException("channel gone")
 
-        loader.succeed(listOf(gone))
+        loader.succeed()
         scheduler.advanceMillis(THROTTLE)
 
-        val end = page.last
-        assertTrue("AC-8: the loaded state of today", end is Shown.Loaded)
-        assertEquals("AC-8: with the messages about channels that could not be loaded", listOf(gone), (end as Shown.Loaded).errors)
+        assertTrue("AC-8: the loaded state of today", page.last is Shown.Loaded)
         assertEquals("AC-2: the final state has every batch, also the one that was waiting", loader.stored.map { it.id }, page.ids)
         assertEquals(44, page.ids.size)
-        assertEquals("AC-8: the result is consumed", 1, events.resets)
 
         val states = page.states.size
         val builds = page.listBuilds
         settle()
         assertEquals("AC-2: nothing follows the final state", states, page.states.size)
         assertEquals(builds, page.listBuilds)
-        assertEquals(1, events.resets)
     }
 
     /**
@@ -221,7 +216,6 @@ class FeedLivePageTest {
         assertTrue(page.last is Shown.Loaded)
         assertEquals("one rebuild, the final one", builds + 1, page.listBuilds)
         assertEquals(42, page.ids.size)
-        assertEquals(1, events.resets)
     }
 
     // ---- AC-6 ----
@@ -230,7 +224,7 @@ class FeedLivePageTest {
     @Test
     fun ac6_anEmptyPage_showsTheFullProgress_untilTheFirstVideosAreStored() {
         val page = page(GROUP_A)
-        assertEquals(Shown.Loaded(emptyList(), emptyList()), page.last)
+        assertEquals(Shown.Loaded(emptyList()), page.last)
 
         loader.start(GROUP_A)
         loader.progress(0, 40)
@@ -267,7 +261,7 @@ class FeedLivePageTest {
 
         loader.succeed()
         scheduler.advanceMillis(THROTTLE)
-        assertEquals("then the loaded state, empty: the empty view of today", Shown.Loaded(emptyList(), emptyList()), page.last)
+        assertEquals("then the loaded state, empty: the empty view of today", Shown.Loaded(emptyList()), page.last)
     }
 
     /** AC-6: a refresh of "All" brings videos of another group first: the group's empty page keeps the full progress. */
@@ -290,10 +284,11 @@ class FeedLivePageTest {
     /**
      * AC-7: "A refresh that does not concern a feed page changes nothing on that page: no
      * progress, no reload." A refresh of group 9, watched from the page of group 7, with the
-     * small Room queries re-emitting after every batch as they do (plan section 1).
+     * small Room queries re-emitting after every batch as they do (plan section 1). At its end
+     * upstream posts "idle", and the page reloads once, as every page does on "idle".
      */
     @Test
-    fun ac7_aGroupRefresh_seenFromAnotherGroupsPage_changesNothing() {
+    fun ac7_aGroupRefresh_seenFromAnotherGroupsPage_changesNothingUntilItsEnd() {
         someStoredVideos()
         val page = page(GROUP_A)
         val states = page.states.size
@@ -310,8 +305,6 @@ class FeedLivePageTest {
             if (channel % BATCH == 0) loader.storeBatch(loader.newRows(3, GROUP_B))
         }
         settle()
-        loader.succeed(listOf(IllegalStateException("of group 9")))
-        settle()
 
         assertEquals("AC-7: no progress and nothing else is shown", states, page.states.size)
         assertEquals("AC-7: no reload", builds, page.listBuilds)
@@ -319,42 +312,46 @@ class FeedLivePageTest {
         assertEquals(updates, page.listUpdates)
         assertEquals(ids, page.ids)
         assertFalse(page.fullScreenProgress)
-        assertEquals("AC-7: the result is left for a page it concerns", 0, events.resets)
+
+        loader.succeed()
+        settle()
+
+        assertEquals("the end is upstream's idle: one loaded state", states + 1, page.states.size)
+        assertTrue(page.last is Shown.Loaded)
+        assertEquals("and one reload, as upstream does on idle", builds + 1, page.listBuilds)
+        assertEquals("with the same videos", ids, page.ids)
+        assertFalse(page.fullScreenProgress)
         assertFalse("AC-11: after the end a pull starts a refresh as today", log.runningElsewhere(GROUP_A))
     }
 
     /**
-     * AC-7, AC-8, device step 7: "After A's end B is unchanged; A or 'All', whichever is opened
-     * first, shows A's error messages." The result stays until a concerned page is on screen.
+     * AC-7, AC-10, device step 7: a concerned page that was off screen during another group's
+     * refresh shows that refresh's videos when it comes back; the page of the group that was
+     * not concerned showed no progress.
      */
     @Test
-    fun ac7_aPageNotConcerned_doesNotConsumeTheResult_theNextConcernedPageGetsIt() {
+    fun ac7_aPageNotConcerned_showsNoProgress_theConcernedPageLoadsOnReturn() {
         someStoredVideos()
         val all = page(ALL, onScreen = false) // a main tab that is not the one on screen
         val other = page(GROUP_A)
         val allStates = all.states.size
-        val gone = IllegalStateException("channel of group 9 gone")
 
         loader.start(GROUP_B)
         loader.progress(1, 20)
         scheduler.advanceMillis(THROTTLE)
         val fresh = loader.newRows(2, GROUP_B)
         loader.storeBatch(fresh)
-        loader.succeed(listOf(gone))
+        loader.succeed()
         settle()
         assertEquals("the page off screen did nothing", allStates, all.states.size)
-        assertEquals(0, events.resets)
+        assertTrue("AC-7: the other group's page never showed progress", other.states.none { it is Shown.Progress })
 
         other.onPause()
         all.onResume()
         scheduler.advanceMillis(THROTTLE)
 
-        val end = all.last
-        assertTrue(end is Shown.Loaded)
-        assertEquals("AC-8: the 'All' page shows the errors of group 9's refresh", listOf(gone), (end as Shown.Loaded).errors)
+        assertTrue(all.last is Shown.Loaded)
         assertEquals("and group 9's new videos", fresh.map { it.id }, all.ids.take(2))
-        assertEquals("AC-8: and consumes the result", 1, events.resets)
-        assertTrue("AC-7: the other group's page never showed them", other.states.none { it is Shown.Loaded && it.errors.isNotEmpty() })
     }
 
     /** AC-7: "A refresh of a group concerns the 'All' page": progress, updates and the end. */
@@ -379,7 +376,6 @@ class FeedLivePageTest {
         loader.succeed()
         scheduler.advanceMillis(THROTTLE)
         assertTrue(page.last is Shown.Loaded)
-        assertEquals(1, events.resets)
         assertEquals("one rebuild for the batch, one for the end", builds + 2, page.listBuilds)
     }
 
@@ -405,7 +401,6 @@ class FeedLivePageTest {
         loader.succeed()
         scheduler.advanceMillis(THROTTLE)
         assertTrue(page.last is Shown.Loaded)
-        assertEquals(1, events.resets)
         assertEquals(builds + 2, page.listBuilds)
     }
 
@@ -429,7 +424,6 @@ class FeedLivePageTest {
         loader.succeed()
         scheduler.advanceMillis(THROTTLE)
         assertTrue(page.last is Shown.Loaded)
-        assertEquals(1, events.resets)
     }
 
     /** AC-7: a refresh of "All" seen from a group's page. */
@@ -535,21 +529,19 @@ class FeedLivePageTest {
         val page = page(ALL)
         page.onPause()
         val builds = page.listBuilds
-        val gone = IllegalStateException("channel gone")
         loader.start(ALL)
         loader.progress(1, 20)
         loader.storeBatch(loader.newRows(4))
-        loader.succeed(listOf(gone))
+        loader.succeed()
         settle()
         assertEquals(builds, page.listBuilds)
 
         page.onResume()
         scheduler.advanceMillis(THROTTLE)
 
-        assertEquals(Shown.Loaded((page.last as Shown.Loaded).items, listOf(gone)), page.last)
+        assertTrue(page.last is Shown.Loaded)
         assertEquals(44, page.ids.size)
         assertEquals("AC-10: one query", builds + 1, page.listBuilds)
-        assertEquals(1, events.resets)
     }
 
     // ---- AC-4, AC-11 ----
@@ -574,39 +566,43 @@ class FeedLivePageTest {
         assertTrue(page.last is Shown.Progress)
     }
 
-    /** AC-11, plan 10.4: a failed refresh shows the error state of today on a concerned page and is consumed. */
+    /**
+     * AC-11, plan 10.4 as amended on 2026-12-26: a failed refresh ends like any other, with
+     * upstream's "idle": the page shows its list, loaded. The error is upstream's notification.
+     */
     @Test
-    fun ac11_aFailedRefresh_isTheErrorOfToday() {
+    fun ac11_aFailedRefresh_endsInTheLoadedState() {
         someStoredVideos()
         val page = page(ALL)
         val builds = page.listBuilds
         loader.start(ALL)
         loader.progress(1, SUBSCRIPTIONS)
         scheduler.advanceMillis(THROTTLE)
-        val failure = IllegalStateException("database")
 
-        loader.fail(failure)
+        loader.fail()
         scheduler.advanceMillis(THROTTLE)
 
-        assertEquals(Shown.Error(failure), page.last)
-        assertEquals("no query for the error", builds, page.listBuilds)
-        assertEquals(1, events.resets)
+        assertTrue(page.last is Shown.Loaded)
+        assertEquals("one query for the end", builds + 1, page.listBuilds)
+        assertEquals(40, page.ids.size)
     }
 
-    /** AC-7, plan 10.4: "A page not concerned shows nothing" of a failed refresh either. */
+    /** AC-7, plan 10.4: a page not concerned shows no progress of a failed refresh either; its end is one reload. */
     @Test
-    fun ac7_aFailedRefreshOfAnotherGroup_isNotShown() {
+    fun ac7_aFailedRefreshOfAnotherGroup_showsNoProgress() {
         someStoredVideos()
         val page = page(GROUP_A)
         val states = page.states.size
         loader.start(GROUP_B)
         loader.progress(1, 20)
+        settle()
+        assertEquals(states, page.states.size)
 
-        loader.fail(IllegalStateException("database"))
+        loader.fail()
         settle()
 
-        assertEquals(states, page.states.size)
-        assertEquals(0, events.resets)
+        assertEquals(states + 1, page.states.size)
+        assertTrue(page.last is Shown.Loaded)
     }
 
     /** AC-11: a second refresh after the first: the page follows it like the first (the batch count is not per refresh). */
@@ -636,6 +632,5 @@ class FeedLivePageTest {
         loader.succeed()
         scheduler.advanceMillis(THROTTLE)
         assertTrue(page.last is Shown.Loaded)
-        assertEquals(2, events.resets)
     }
 }

@@ -28,21 +28,8 @@ class FeedLivePlanTest {
         }
     }
 
-    /** AC-2, AC-8, row 2, `SUCCESS | yes | any | any -> END, rebuild`: the end always shows the final state. */
-    @Test
-    fun ac8_plan_row2_aConcernedSuccess_isTheEndAndAlwaysRebuilds() {
-        for (pageChanged in both) for (stored in both) {
-            assertPlan("row 2", Plan(Show.END, true), EventKind.SUCCESS, true, pageChanged, stored)
-        }
-    }
-
-    /** AC-11, row 3, `ERROR | yes | any | any -> ERROR, no rebuild`: a failed refresh shows the error, without a query, as today. */
-    @Test
-    fun ac11_plan_row3_aConcernedError_isTheErrorWithoutRebuild() {
-        for (pageChanged in both) for (stored in both) {
-            assertPlan("row 3", Plan(Show.ERROR, false), EventKind.ERROR, true, pageChanged, stored)
-        }
-    }
+    // Rows 2 and 3 (a concerned SUCCESS or ERROR) went with upstream's result events on
+    // 2026-12-26: the end of a refresh, failed or not, is row 1.
 
     /** Row 4, `PROGRESS | yes | yes | any -> PROGRESS, rebuild`: a page opened, returned to or switched during the refresh loads its list. */
     @Test
@@ -64,27 +51,27 @@ class FeedLivePlanTest {
         assertPlan("row 6", Plan(Show.PROGRESS, false), EventKind.PROGRESS, true, false, false)
     }
 
-    /** AC-7, row 7, `PROGRESS, SUCCESS, ERROR | no | yes | any -> LOADED, rebuild`: a page not concerned loads as if nothing ran. */
+    /** AC-7, row 7, `PROGRESS | no | yes | any -> LOADED, rebuild`: a page not concerned loads as if nothing ran. */
     @Test
     fun ac7_plan_row7_notConcerned_onAChangedPage_isLoadedAndRebuilds() {
-        for (kind in listOf(EventKind.PROGRESS, EventKind.SUCCESS, EventKind.ERROR)) for (stored in both) {
+        for (kind in listOf(EventKind.PROGRESS)) for (stored in both) {
             assertPlan("row 7", Plan(Show.LOADED, true), kind, false, true, stored)
         }
     }
 
-    /** AC-7, row 8, `PROGRESS, SUCCESS, ERROR | no | no | any -> NOTHING, no rebuild`: "no progress, no reload". */
+    /** AC-7, row 8, `PROGRESS | no | no | any -> NOTHING, no rebuild`: "no progress, no reload". */
     @Test
     fun ac7_plan_row8_notConcerned_otherwise_isNothing() {
-        for (kind in listOf(EventKind.PROGRESS, EventKind.SUCCESS, EventKind.ERROR)) for (stored in both) {
+        for (kind in listOf(EventKind.PROGRESS)) for (stored in both) {
             assertPlan("row 8", Plan(Show.NOTHING, false), kind, false, false, stored)
         }
     }
 
-    /** The eight rows cover all 32 combinations; counted here so that a new enum value is noticed. */
+    /** The six rows cover all 16 combinations; counted here so that a new enum value is noticed. */
     @Test
     fun plan_theTableIsComplete() {
-        assertEquals(listOf("IDLE", "PROGRESS", "SUCCESS", "ERROR"), EventKind.values().map { it.name })
-        assertEquals(listOf("LOADED", "END", "ERROR", "PROGRESS", "NOTHING"), Show.values().map { it.name })
+        assertEquals(listOf("IDLE", "PROGRESS"), EventKind.values().map { it.name })
+        assertEquals(listOf("LOADED", "PROGRESS", "NOTHING"), Show.values().map { it.name })
         var rebuilds = 0
         var nothing = 0
         for (kind in EventKind.values()) for (concerned in both) for (pageChanged in both) for (stored in both) {
@@ -93,9 +80,9 @@ class FeedLivePlanTest {
             if (p.show == Show.NOTHING) nothing++
             if (p.show == Show.NOTHING) assertEquals("nothing is shown, so nothing is queried", false, p.rebuild)
         }
-        // rows 1: 8, 2: 4, 4: 2, 5: 1, 7: 6 rebuild; row 8: 6 show nothing
-        assertEquals(21, rebuilds)
-        assertEquals(6, nothing)
+        // rows 1: 8, 4: 2, 5: 1, 7: 2 rebuild; row 8: 2 show nothing
+        assertEquals(13, rebuilds)
+        assertEquals(2, nothing)
     }
 
     // ---- display(show, hasItems) ----
@@ -112,18 +99,10 @@ class FeedLivePlanTest {
         assertEquals(Display.PROGRESS_FULL, display(Show.PROGRESS, false))
     }
 
-    /** AC-8: loaded and the end are the loaded page, with a list or empty (the empty view is the page's business). */
+    /** AC-8: loaded (also the end of a refresh) is the loaded page, with a list or empty (the empty view is the page's business). */
     @Test
-    fun ac8_display_loadedAndEnd_areLoaded() {
-        for (hasItems in both) {
-            assertEquals(Display.LOADED, display(Show.LOADED, hasItems))
-            assertEquals(Display.LOADED, display(Show.END, hasItems))
-        }
-    }
-
-    @Test
-    fun ac11_display_error_isTheError() {
-        for (hasItems in both) assertEquals(Display.ERROR, display(Show.ERROR, hasItems))
+    fun ac8_display_loaded_isLoaded() {
+        for (hasItems in both) assertEquals(Display.LOADED, display(Show.LOADED, hasItems))
     }
 
     /** AC-7: nothing stays nothing. */
@@ -134,13 +113,13 @@ class FeedLivePlanTest {
 
     @Test
     fun display_theEnumIsThePlans() {
-        assertEquals(listOf("LOADED", "PROGRESS_FULL", "PROGRESS_LIST", "ERROR", "NOTHING"), Display.values().map { it.name })
+        assertEquals(listOf("LOADED", "PROGRESS_FULL", "PROGRESS_LIST", "NOTHING"), Display.values().map { it.name })
     }
 
     /** `Plan` is a data class of the two columns. */
     @Test
     fun plan_isAValue() {
-        assertEquals(Plan(Show.END, true), Plan(Show.END, true).copy())
+        assertEquals(Plan(Show.LOADED, true), Plan(Show.LOADED, true).copy())
         assertEquals(Show.PROGRESS, Plan(Show.PROGRESS, false).show)
         assertEquals(false, Plan(Show.PROGRESS, false).rebuild)
     }
