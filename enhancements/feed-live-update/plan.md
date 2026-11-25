@@ -632,3 +632,57 @@ Three `code(feed-live-update):` commits; each builds alone.
 9. **Returning to the page during a refresh** restores the saved scroll position by index
    (`FeedFragment.kt:842-845`) on a list that may have grown above it, as a reload does
    today.
+
+## Amendment, 2026-11-25: on upstream 5.6.0
+
+Upstream 5.6.0 trims every stored batch itself (a `.map` with `forNotification()` right after
+`.doOnNext(DatabaseConsumer())`), and `subscription-scale` withdrew its own retention line and
+parameter from `FeedLoadManager.kt` (its plan, amendment of 2026-11-25). `startLoading` now
+returns `Single<List<FeedUpdateInfo>>`. None of this changes this feature's three lines there:
+
+- `batchStored()` stays directly after `.doOnNext(DatabaseConsumer())`, so it still counts a
+  batch only once its transaction has committed, and before upstream's trimming.
+- `started(groupId)` and `ended()` stay the last two operators of the chain.
+
+For the wiring test: `subscription-scale` has no marked line left in `FeedLoadManager.kt`, and
+the order to pin there is `DatabaseConsumer`, `batchStored()`, upstream's `forNotification()`,
+`.toList()`.
+
+## Amendment, 2026-12-11: on upstream 7cdb1ff (5.6.2)
+
+Upstream changed the feed page itself (`7cdb1ff`): during a refresh the list stays visible,
+the full-screen progress display (centre text and bar) is gone, the page's `isRefreshing`
+flag is gone, taps and the long press no longer test it, and `handleProgressState()` takes
+no argument and only turns the pull indicator on. Progress is shown by the notification.
+
+What that means for this feature:
+
+- AC-1 (list not hidden) and AC-4 (taps, long press) now hold in upstream's own code. The
+  two listeners were never edited and still are not.
+- AC-2, AC-3, AC-5, AC-7, AC-9 are still this feature's: upstream keeps the old list but
+  does not fill it in per stored batch, shows no counts above the list, and announces
+  progress to every open feed page.
+- AC-6: "the progress display of today" is now upstream's pull indicator. A page with
+  nothing to show (`items == null`) gets exactly what upstream shows; `handleProgressState`
+  carries no marked line.
+
+`local/feed/FeedFragment.kt` is now 6 added, 6 changed (was 7 added, 5 changed); the total
+of 12 marked lines is unchanged. Section 8 reads as follows for the lines that moved:
+
+- `+` `liveRefresh` property: directly after `private var updatePullToRefreshOnResume = false`
+  (the line it used to follow, `private var isRefreshing = false`, no longer exists).
+- `~` in `hideLoading()`: upstream's last line `feedBinding.swipeRefreshLayout.isRefreshing = false`
+  -> `feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // ENH`. It follows
+  `feedBinding.refreshRootView.animate(true, 200)`.
+- `~` in `handleResult` (replaces the added first line of `handleProgressState`, which can
+  no longer see the state):
+  `is FeedState.ProgressState -> handleProgressState()` ->
+  `is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // ENH`
+- `+` `handleLiveProgress`, three lines, directly after the `}` that closes
+  `handleProgressState`, as before.
+
+Section 6.1: where it says `isRefreshing == false` switches taps back on, read "nothing
+switches them off". Section 11 (merge check): the `onVideoTap` line of `queue-guard` needs
+no such condition any more.
+
+`refresh-cooldown` pins these lines in its own wiring test and follows this amendment.
