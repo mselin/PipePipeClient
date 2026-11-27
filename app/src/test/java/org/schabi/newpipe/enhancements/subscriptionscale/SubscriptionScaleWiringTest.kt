@@ -14,21 +14,25 @@ import java.io.File
  * Per file:
  *
  * 1. **The number of lines containing `ENH:subscription-scale`.** The plan lists every line
- *    (section 2, as amended on 2026-11-25 and 2026-11-27: 20 added lines, 14 changed one for one), so the count
+ *    (section 2, as amended on 2026-11-25, twice on 2026-11-27 and on 2026-12-11: 17 added lines, 15 changed one
+ *    for one), so the count
  *    is exact everywhere:
  *
  *    | File | Lines | Plan |
  *    |---|---|---|
  *    | `StreamMiniInfoItemHolder.java` | 7 | section 4: 2 added, 5 changed |
  *    | `StreamInfoItemHolder.java` | 7 | section 4: 2 added, 5 changed |
- *    | `ComposeItemUiHelper.kt` | 1 | section 4: `:226` changed |
- *    | `ComposeInfoItemHolder.kt` | 3 | section 4: field, first line, last line |
  *    | `FeedViewModel.kt` | 3 | 5.2: field, gate, `setOnScreen` |
  *    | `FeedFragment.kt` | 2 | 5.2: `onPause`, `onResume` |
  *    | `SubscriptionDAO.kt` | 2 | 5.3: annotation, method |
  *    | `SubscriptionViewModel.kt` | 6 | 5.3: 4 added, 2 changed |
  *    | `SubscriptionFragment.kt` | 3 | 5.3: `onResume`, `onPause`; amendment of 2026-11-27: `updateSubscriptionItems` |
- *    | total | 34 | 20 + 14 |
+ *    | `FeedGroupDialog.kt` | 1 | second amendment of 2026-11-27: `setupSubscriptionPicker` |
+ *    | `SubscriptionListFragment.kt` | 1 | second amendment of 2026-11-27: `updateSubscriptions` |
+ *    | total | 32 | 17 + 15 |
+ *
+ *    Upstream removed its experimental Compose rows on 2026-12-06 (`d76e680`), and with them the
+ *    four lines `ComposeItemUiHelper.kt` and `ComposeInfoItemHolder.kt` carried (amendment of 2026-12-11).
  *
  *    Section 3 (AC-1) is upstream's since 5.6.0; `FeedLoadManager.kt` and `NotificationWorker.kt`
  *    carry no marked line, and the AC-1 tests pin that upstream still trims the results.
@@ -54,25 +58,25 @@ class SubscriptionScaleWiringTest {
         const val NOTIFICATION_WORKER = "java/org/schabi/newpipe/local/feed/notifications/NotificationWorker.kt"
         const val MINI_HOLDER = "java/org/schabi/newpipe/info_list/holder/StreamMiniInfoItemHolder.java"
         const val STREAM_HOLDER = "java/org/schabi/newpipe/info_list/holder/StreamInfoItemHolder.java"
-        const val COMPOSE_HELPER = "java/org/schabi/newpipe/info_list/ComposeItemUiHelper.kt"
-        const val COMPOSE_HOLDER = "java/org/schabi/newpipe/info_list/holder/ComposeInfoItemHolder.kt"
         const val FEED_VIEW_MODEL = "java/org/schabi/newpipe/local/feed/FeedViewModel.kt"
         const val FEED_FRAGMENT = "java/org/schabi/newpipe/local/feed/FeedFragment.kt"
         const val SUBSCRIPTION_DAO = "java/org/schabi/newpipe/database/subscription/SubscriptionDAO.kt"
         const val SUBSCRIPTION_VIEW_MODEL = "java/org/schabi/newpipe/local/subscription/SubscriptionViewModel.kt"
         const val SUBSCRIPTION_FRAGMENT = "java/org/schabi/newpipe/local/subscription/SubscriptionFragment.kt"
+        const val FEED_GROUP_DIALOG = "java/org/schabi/newpipe/local/subscription/dialog/FeedGroupDialog.kt"
+        const val SUBSCRIPTION_LIST_FRAGMENT = "java/org/schabi/newpipe/local/subscription/SubscriptionListFragment.kt"
 
-        /** File to its number of marked lines (plan sections 4 and 5 and the amendments; total 34 = 20 added + 14 changed). */
+        /** File to its number of marked lines (plan sections 4 and 5 and the amendments; total 32 = 17 added + 15 changed). */
         val EXPECTED = linkedMapOf(
             MINI_HOLDER to 7,
             STREAM_HOLDER to 7,
-            COMPOSE_HELPER to 1,
-            COMPOSE_HOLDER to 3,
             FEED_VIEW_MODEL to 3,
             FEED_FRAGMENT to 2,
             SUBSCRIPTION_DAO to 2,
             SUBSCRIPTION_VIEW_MODEL to 6,
-            SUBSCRIPTION_FRAGMENT to 3
+            SUBSCRIPTION_FRAGMENT to 3,
+            FEED_GROUP_DIALOG to 1,
+            SUBSCRIPTION_LIST_FRAGMENT to 1
         )
     }
 
@@ -228,47 +232,14 @@ class SubscriptionScaleWiringTest {
     @Test
     fun ac2_wiring_streamHolderDoesNotBlock() = assertStreamHolder(STREAM_HOLDER)
 
-    /** AC-2: the rows of the experimental UI read the cache while building their state. */
-    @Test
-    fun ac2_wiring_composeHelperReadsTheCache() {
-        Marked("AC-2", COMPOSE_HELPER)
-            .expectCount("plan section 4: :226 changed")
-            .expectCode("val state = ${P}RowWatchState.cached(item)")
-            .expectGone("blockingGet")
-    }
-
-    /** AC-2: the experimental row cancels on every bind and redraws itself when the answer differs. */
-    @Test
-    fun ac2_wiring_composeHolderRefreshesAfterTheBind() {
-        val file = Marked("AC-2", COMPOSE_HOLDER)
-            .expectCount("plan section 4: field, first and last line of updateFromItem")
-            .expectCode("private val watched = ${P}RowWatchState()")
-            .expectCode("watched.cancel()")
-            .expectCode("if (infoItem is")
-            .expectCode("StreamInfoItem) watched.refresh(infoItem, historyRecordManager) { updateFromItem(infoItem, historyRecordManager) }")
-        val cancel = file.lineOf("watched.cancel()")
-        val refresh = file.lineOf("watched.refresh(")
-        file.expectOrder(
-            "the field, then in updateFromItem: cancel first, the row is built and drawn, refresh last",
-            file.lineOf("private val watched ="),
-            file.lineOf("override fun updateFromItem(", marked = false),
-            cancel,
-            file.lineOf("buildInfoItemState(composeView.context", marked = false),
-            file.lineOf("composeView.setContent {", marked = false),
-            refresh
-        )
-        assertEquals("AC-2: cancel() is the first line of updateFromItem", file.lineOf("override fun updateFromItem(", marked = false) + 1, cancel)
-        assertEquals("updateFromItem", file.functionAround(refresh))
-    }
-
-    /** AC-2: the `git grep blockingGet` over `info_list/holder` and `ComposeItemUiHelper.kt` of plan section 7 is empty. */
+    /** AC-2: the `git grep blockingGet` over `info_list/holder` of plan section 7 is empty. */
     @Test
     fun ac2_wiring_noRowHolderBlocks() {
         Marked("AC-2", MINI_HOLDER).expectCount("plan section 4") // so that the test fails until the fix is in
-        val holders = MainFiles.file("java/org/schabi/newpipe/info_list/holder").listFiles()!!.toList() + MainFiles.file(COMPOSE_HELPER)
+        val holders = MainFiles.file("java/org/schabi/newpipe/info_list/holder").listFiles()!!.toList()
         assertTrue("the holder directory is where the plan says", holders.size > 5)
         assertEquals(
-            "AC-2: no file of info_list/holder, nor ComposeItemUiHelper.kt, calls blockingGet",
+            "AC-2: no file of info_list/holder calls blockingGet",
             emptyList<String>(),
             holders.filter { it.isFile && it.readText().contains("blockingGet") }.map { it.name }
         )
@@ -387,6 +358,26 @@ class SubscriptionScaleWiringTest {
         assertEquals("AC-8: in updateSubscriptionItems", "updateSubscriptionItems", file.functionAround(file.lineOf("SectionUpdate.update(subscriptionsSection, items)")))
     }
 
+    /** AC-9 (second plan amendment of 2026-11-27): the group editor's channel list goes through `SectionUpdate`, without move detection as before. */
+    @Test
+    fun ac9_wiring_groupEditorUpdatesItsChannelListThroughSectionUpdate() {
+        val file = Marked("AC-9", FEED_GROUP_DIALOG)
+            .expectCount("second plan amendment of 2026-11-27: one line changed in setupSubscriptionPicker")
+            .expectCode("${P}SectionUpdate.update(subscriptionMainSection, subscriptions, false)")
+            .expectGone("subscriptionMainSection.update(")
+        assertEquals("AC-9: in setupSubscriptionPicker", "setupSubscriptionPicker", file.functionAround(file.lineOf("SectionUpdate.update(subscriptionMainSection, subscriptions, false)")))
+    }
+
+    /** AC-9 (second plan amendment of 2026-11-27): a group's channel page goes through `SectionUpdate`. */
+    @Test
+    fun ac9_wiring_groupChannelPageUpdatesItsListThroughSectionUpdate() {
+        val file = Marked("AC-9", SUBSCRIPTION_LIST_FRAGMENT)
+            .expectCount("second plan amendment of 2026-11-27: one line changed in updateSubscriptions")
+            .expectCode("${P}SectionUpdate.update(subscriptionsSection, items)")
+            .expectGone("subscriptionsSection.update(")
+        assertEquals("AC-9: in updateSubscriptions", "updateSubscriptions", file.functionAround(file.lineOf("SectionUpdate.update(subscriptionsSection, items)")))
+    }
+
     // ---- the whole change ----
 
     private fun sourceFiles(): List<File> {
@@ -396,12 +387,12 @@ class SubscriptionScaleWiringTest {
     }
 
     /**
-     * Plan section 2, as amended on 2026-11-25 and 2026-11-27: marked lines in 9 upstream files,
-     * 34 in all (20 added, 14 changed), and nowhere else. A marked line in a tenth file is an edit the plan
+     * Plan section 2, as amended on 2026-11-25, twice on 2026-11-27 and on 2026-12-11: marked lines in 9 upstream
+     * files, 32 in all (17 added, 15 changed), and nowhere else. A marked line in a tenth file is an edit the plan
      * does not have.
      */
     @Test
-    fun wiring_nineUpstreamFiles_34MarkedLines_andNoOther() {
+    fun wiring_nineUpstreamFiles_32MarkedLines_andNoOther() {
         val helpers = MainFiles.file(HELPERS).canonicalFile
         val root = MainFiles.file("").canonicalFile
         val found = sourceFiles()
@@ -410,7 +401,7 @@ class SubscriptionScaleWiringTest {
             .filterValues { it > 0 }
 
         assertEquals("plan section 2: the marked lines per upstream file", EXPECTED.toSortedMap(), found.toSortedMap())
-        assertEquals(34, found.values.sum())
+        assertEquals(32, found.values.sum())
     }
 
     /**
