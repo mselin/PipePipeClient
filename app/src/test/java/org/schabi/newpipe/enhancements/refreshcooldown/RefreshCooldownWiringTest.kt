@@ -91,7 +91,7 @@ class RefreshCooldownWiringTest {
                 "viewModel.setOnScreen(false) // $SCALE",
                 "viewModel.setOnScreen(true) // $SCALE",
                 "feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // $LIVE",
-                "if (progressState.items != null) return handleLiveProgress(progressState.items) // $LIVE",
+                "is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE",
                 "private fun handleLiveProgress(items: List<StreamItem>): Unit = // $LIVE",
                 "if (${LIVE_P}FeedListRules.sameRows(originalItems, items) { it.streamWithState }) hideLoading() // $LIVE",
                 "else handleLoadedState(FeedState.LoadedState(items, oldestSubscriptionUpdate, 0)) // $LIVE",
@@ -107,7 +107,9 @@ class RefreshCooldownWiringTest {
                 "if (highlightCount > 0 && !liveRefresh) { // $LIVE",
                 "if (${LIVE_P}FeedRefreshLog.app.runningElsewhere(groupId)) feedBinding.swipeRefreshLayout.isRefreshing = false // $LIVE"
             ),
-            FEED_GROUP_DIALOG to emptyList(),
+            FEED_GROUP_DIALOG to listOf(
+                "${SCALE_P}SectionUpdate.update(subscriptionMainSection, subscriptions, false) // $SCALE"
+            ),
             SUBSCRIPTION_FRAGMENT to listOf(
                 "viewModel.setOnScreen(true) // $SCALE",
                 "viewModel.setOnScreen(false) // $SCALE",
@@ -444,7 +446,7 @@ class RefreshCooldownWiringTest {
             "handleResult as it was, then the line, directly after `updateRefreshViewState()` and last",
             function,
             file.one("when (result) {"),
-            file.one("is FeedState.ProgressState -> handleProgressState(result)"),
+            file.one("is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE"),
             file.one("is FeedState.LoadedState -> handleLoadedState(result)"),
             file.one("is FeedState.ErrorState -> if (handleErrorState(result)) return"),
             function + 5,
@@ -692,12 +694,12 @@ class RefreshCooldownWiringTest {
         assertEquals("onPause", feed.functionAround(feed.one("viewModel.setOnScreen(false) // $SCALE")))
         assertEquals("onResume", feed.functionAround(feed.one("viewModel.setOnScreen(true) // $SCALE")))
         assertEquals("hideLoading", feed.functionAround(feed.one("feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // $LIVE")))
-        assertEquals("handleProgressState", feed.functionAround(feed.one("if (progressState.items != null) return handleLiveProgress(progressState.items) // $LIVE")))
+        assertEquals("handleResult", feed.functionAround(feed.one("is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE")))
         assertEquals("updateRefreshViewState", feed.functionAround(feed.plain("(viewModel.stateLiveData.value as? FeedState.ProgressState)?.takeIf { it.items != null }?.let { feedBinding.refreshText.text = ${LIVE_P}FeedListRules.progressText(it.currentProgress, it.maxProgress, getString(R.string.feed_notification_loading), if (it.progressMessage > 0) getString(it.progressMessage) else null) } // $LIVE").single()))
         assertEquals("reloadContent", feed.functionAround(feed.one("if (${LIVE_P}FeedRefreshLog.app.runningElsewhere(groupId)) feedBinding.swipeRefreshLayout.isRefreshing = false // $LIVE")))
         // feed-live-update's own test: "handleResult calls updateRefreshViewState()", for every state.
         assertTrue(feed.plain("updateRefreshViewState()").any { feed.functionAround(it) == "handleResult" })
-        feed.one("is FeedState.ProgressState -> handleProgressState(result)")
+        feed.one("private fun handleProgressState() {")
 
         val tab = Marked("the features below", SUBSCRIPTION_FRAGMENT)
         tab.expectOrder(
