@@ -48,7 +48,7 @@ class CooldownChoicesTest {
         )) {
             assertEquals("AC-1: res/xml/notifications_settings.xml still has $attribute", 1, Sources.count(screen, attribute))
         }
-        assertEquals("AC-1: the setting is the screen's first entry", true, screen.indexOf("<org.schabi.newpipe.settings.custom.DurationListPreference") in 0 until screen.indexOf("<MultiSelectListPreference"))
+        assertEquals("AC-1: the setting is the screen's first entry", true, screen.indexOf("<org.schabi.newpipe.settings.custom.DurationListPreference") in 0 until screen.indexOf("<SwitchPreference"))
     }
 
     /** AC-2, AC-3, plan 4.5: with the app's arrays: the seven seconds, in order; the 0 entry keeps its option text, every other label is localized. */

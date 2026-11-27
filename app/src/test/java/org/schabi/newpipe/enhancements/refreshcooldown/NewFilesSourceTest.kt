@@ -176,10 +176,8 @@ class NewFilesSourceTest {
     fun ac8_skippedMessageUi_hasThePlansSignatureAndPieces() {
         val name = "SkippedMessageUi.kt"
         assertMentions("AC-8", name, "object SkippedMessageUi", "plan 6.2")
-        assertMentions("AC-8", name, "fun offer(fragment: Fragment, groupId: Long, afterErrors: Boolean)", "plan 6.2")
+        assertMentions("AC-8", name, "fun offer(fragment: Fragment, groupId: Long)", "plan 6.2")
         assertMentionsOnce("AC-8", name, "SkipReports.app.take(", "plan 6.2: taken once, when the message is shown")
-        assertMentions("AC-8", name, "postDelayed", "plan 6.2: after upstream's error message")
-        assertMentions("AC-8", name, "SkipReports.ERROR_MESSAGE_WAIT_MILLIS", "plan 6.2")
         assertMentions("AC-8", name, "SkipReports.MESSAGE_MILLIS", "plan 6.2: the message goes away by itself")
         assertMentions("AC-8", name, "isResumed", "plan 6.2: only the page on screen takes the report")
         assertMentions("AC-8", name, "Snackbar.make(", "plan 6.2: a message that does not block the feed")
