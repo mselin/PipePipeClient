@@ -838,3 +838,27 @@ instead of `subscriptionsSection.update(items)`. It sits before `showLongTapDial
 feature's two lines are, and does not touch them. Section 9 is unchanged; the wiring test's list of
 the earlier features' lines in that file gains the new line, in file order after the two
 `setOnScreen` lines.
+
+## Amendment, 2026-11-27 (second): subscription-scale's line in `FeedGroupDialog.kt`
+
+`subscription-scale` (its second plan amendment of 2026-11-27, AC-9) changed one line of
+`FeedGroupDialog.kt`: in `setupSubscriptionPicker`, `subscriptionMainSection.update(subscriptions, false)`
+became `SectionUpdate.update(subscriptionMainSection, subscriptions, false)`. This feature's two
+lines there are in `handlePositiveButtonInitialScreen` and `handleGroup` and are not touched.
+Section 9 is unchanged; the wiring test's list of the earlier features' lines in that file, empty
+until now, gains this line.
+
+## Amendment, 2026-12-11: on upstream 7cdb1ff (5.6.2)
+
+None of this feature's lines moved. Two neighbours changed, and the tests follow:
+
+- `local/feed/FeedFragment.kt`: `feed-live-update` no longer adds a first line to
+  `handleProgressState` (upstream's function takes no state now); it changes the first
+  branch of `handleResult` instead:
+  `is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // ENH:feed-live-update`.
+  This feature's report line is still the last line of `handleResult`, after
+  `updateRefreshViewState()`. The list of earlier lines in the wiring test has the new line
+  in the old one's place.
+- `res/xml/notifications_settings.xml`: upstream removed the "fetch channel tabs" choice
+  (`c3ec541`), so the global cooldown setting is now followed by a `SwitchPreference`. It is
+  still the screen's first entry, which is all AC-1's test needs.
