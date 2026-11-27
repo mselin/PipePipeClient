@@ -62,9 +62,9 @@ class RefreshCooldownWiringTest {
         const val NOTIFICATION_WORKER = "java/org/schabi/newpipe/local/feed/notifications/NotificationWorker.kt"
         const val FEED_VIEW_MODEL = "java/org/schabi/newpipe/local/feed/FeedViewModel.kt"
 
-        /** File to its number of marked lines (plan section 9; total 17 = 14 added + 3 changed). */
+        /** File to its number of marked lines (plan section 9 as amended on 2026-12-26; total 19 = 15 added + 4 changed). */
         val EXPECTED = linkedMapOf(
-            FEED_LOAD_MANAGER to 5,
+            FEED_LOAD_MANAGER to 7,
             FEED_LOAD_SERVICE to 1,
             FEED_DAO to 6,
             FEED_FRAGMENT to 1,
@@ -91,7 +91,7 @@ class RefreshCooldownWiringTest {
                 "viewModel.setOnScreen(false) // $SCALE",
                 "viewModel.setOnScreen(true) // $SCALE",
                 "feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // $LIVE",
-                "if (progressState.items != null) return handleLiveProgress(progressState.items) // $LIVE",
+                "is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE",
                 "private fun handleLiveProgress(items: List<StreamItem>): Unit = // $LIVE",
                 "if (${LIVE_P}FeedListRules.sameRows(originalItems, items) { it.streamWithState }) hideLoading() // $LIVE",
                 "else handleLoadedState(FeedState.LoadedState(items, oldestSubscriptionUpdate, 0)) // $LIVE",
@@ -107,7 +107,9 @@ class RefreshCooldownWiringTest {
                 "if (highlightCount > 0 && !liveRefresh) { // $LIVE",
                 "if (${LIVE_P}FeedRefreshLog.app.runningElsewhere(groupId)) feedBinding.swipeRefreshLayout.isRefreshing = false // $LIVE"
             ),
-            FEED_GROUP_DIALOG to emptyList(),
+            FEED_GROUP_DIALOG to listOf(
+                "${SCALE_P}SectionUpdate.update(subscriptionMainSection, subscriptions, false) // $SCALE"
+            ),
             SUBSCRIPTION_FRAGMENT to listOf(
                 "viewModel.setOnScreen(true) // $SCALE",
                 "viewModel.setOnScreen(false) // $SCALE",
@@ -213,9 +215,9 @@ class RefreshCooldownWiringTest {
         }
     }
 
-    // ---- FeedLoadManager.kt: 4 added, 1 changed ----
+    // ---- FeedLoadManager.kt: 5 added, 2 changed ----
 
-    private fun loader(ac: String) = Marked(ac, FEED_LOAD_MANAGER).expectCount("plan section 9: 4 added, 1 changed")
+    private fun loader(ac: String) = Marked(ac, FEED_LOAD_MANAGER).expectCount("plan section 9 as amended on 2026-12-26: 5 added, 2 changed")
 
     /**
      * AC-9, plan 6.3 and section 9: `startLoading` takes the forced ids as its last parameter,
@@ -232,8 +234,23 @@ class RefreshCooldownWiringTest {
             "the parameter directly follows ignoreOutdatedThreshold and is the last one",
             file.one("ignoreOutdatedThreshold: Boolean = false,"),
             parameter,
+            file.one("): Single<List<FeedUpdateInfo>> = Single.defer {")
+        )
+        // Amendment of 2026-12-26: upstream moved the chain into `load`; the ids are handed on.
+        val handOn = file.marked("Single.defer { load(groupId, ignoreOutdatedThreshold, cooldownForced, results) }")
+        val loadParameter = file.marked("cooldownForced: LongArray?,")
+        file.expectGone("Single.defer { load(groupId, ignoreOutdatedThreshold, results) }", "changed one for one")
+        file.expectAdjacent(
+            "`load` takes the ids between upstream's two last parameters, so no upstream line gains a comma",
+            file.one("private fun load("),
+            file.one("groupId: Long,"),
+            file.one("ignoreOutdatedThreshold: Boolean,"),
+            loadParameter,
+            file.one("results: FeedResultsHolder"),
             file.one("): Single<List<FeedUpdateInfo>> {")
         )
+        file.expectOrder("startLoading hands the ids to load", parameter, handOn, loadParameter)
+        file.expectIn("startLoading", parameter, handOn)
         file.expectAdjacent(
             "`val cooldown` directly follows the `filterFutureItems` statement",
             file.one("val filterFutureItems = defaultSharedPreferences.getBoolean("),
@@ -245,9 +262,9 @@ class RefreshCooldownWiringTest {
         file.expectLine("the statement before it ends with `)`", cooldown - 1, ")")
         file.expectOrder(
             "AC-7: it is made before the threshold is computed, for every call, so that the constructor sees `ignoreOutdatedThreshold`",
-            parameter, cooldown, file.one("val outdatedThreshold = if (ignoreOutdatedThreshold) {")
+            loadParameter, cooldown, file.one("val outdatedThreshold = if (ignoreOutdatedThreshold) {")
         )
-        file.expectIn("startLoading", parameter, cooldown)
+        file.expectIn("load", loadParameter, cooldown)
     }
 
     /**
@@ -296,7 +313,7 @@ class RefreshCooldownWiringTest {
             file.one("else -> feedDatabaseManager.outdatedSubscriptionsForGroup(groupId, outdatedThreshold)")
         )
         file.expectOrder("the threshold is computed before the queries are chosen", threshold, all)
-        file.expectIn("startLoading", threshold)
+        file.expectIn("load", threshold)
     }
 
     /**
@@ -325,13 +342,13 @@ class RefreshCooldownWiringTest {
         )
         file.expectLine("the progress maximum is set in the next operator", select + 1, ".doOnNext {")
         assertEquals("the selection is made once", 1, Sources.count(file.text, "cooldown.select("))
-        file.expectIn("startLoading", select)
+        file.expectIn("load", select)
     }
 
     /**
      * AC-8, AC-10, plan 6.1 and section 9: the report is published when the loading has ended:
      * directly after `.toList()` and directly before the `postProcessFeed()` line, so it exists
-     * before the result event is posted. The lines of the two features below keep their places.
+     * before the end is announced (the idle event of `startLoading`). The lines of the two features below keep their places.
      */
     @Test
     fun ac8_wiring_feedLoadManager_theReportIsPublishedWhenTheLoadingHasEnded() {
@@ -343,7 +360,7 @@ class RefreshCooldownWiringTest {
         file.expectAdjacent(
             "the batch is stored and counted",
             file.one(".buffer(BUFFER_COUNT_BEFORE_INSERT)"),
-            file.one(".doOnNext(DatabaseConsumer())"),
+            file.one(".doOnNext(DatabaseConsumer(results))"),
             batch
         )
         file.expectOrder(
@@ -351,7 +368,7 @@ class RefreshCooldownWiringTest {
             batch, file.all.indexOfFirst { it.contains("forNotification()") }, subscribeOn
         )
         file.expectAdjacent(
-            "the end of startLoading's chain: collected, published, post-processed, started and ended",
+            "the end of load's chain: collected, published, post-processed, started and ended",
             subscribeOn,
             file.one(".toList()"),
             done,
@@ -362,7 +379,7 @@ class RefreshCooldownWiringTest {
         file.expectLine("the function closes after the chain", file.one(".doFinally { ${LIVE_P}FeedRefreshLog.app.ended() } // $LIVE") + 1, "}")
         assertEquals("the report is published at one place", 1, Sources.count(file.text, "cooldown.done()"))
         file.expectOrder("selected first, published at the end", file.marked(".map { list -> cooldown.select(list) }"), done)
-        file.expectIn("startLoading", done)
+        file.expectIn("load", done)
     }
 
     // ---- FeedLoadService.kt: 1 changed ----
@@ -431,35 +448,34 @@ class RefreshCooldownWiringTest {
     /**
      * AC-8, AC-10, plan 6.1 and section 9: the page offers the report at the end of
      * `handleResult`, for a `LoadedState` only (the end of a refresh or an idle page; never a
-     * progress state, so not during a refresh), for its own feed, and says whether upstream's
-     * error message is being shown.
+     * progress state, so not during a refresh), for its own feed. Upstream shows no message of
+     * its own there any more (amendment of 2026-12-26), so nothing is said about one.
      */
     @Test
     fun ac8_wiring_feedFragment_offersTheReportAtTheEndOfHandleResult() {
         val file = Marked("AC-8", FEED_FRAGMENT).expectCount("plan section 9: one line after `:736`")
-        val offer = file.marked("if (result is FeedState.LoadedState) ${P}SkippedMessageUi.offer(this, groupId, result.itemsErrors.isNotEmpty())")
+        val offer = file.marked("if (result is FeedState.LoadedState) ${P}SkippedMessageUi.offer(this, groupId)")
         val function = file.one("override fun handleResult(result: FeedState) {")
 
         file.expectAdjacent(
             "handleResult as it was, then the line, directly after `updateRefreshViewState()` and last",
             function,
             file.one("when (result) {"),
-            file.one("is FeedState.ProgressState -> handleProgressState(result)"),
+            file.one("is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE"),
             file.one("is FeedState.LoadedState -> handleLoadedState(result)"),
-            file.one("is FeedState.ErrorState -> if (handleErrorState(result)) return"),
+            function + 4,
             function + 5,
             function + 6,
-            function + 7,
             offer
         )
-        file.expectLine("the `when` closes", function + 5, "}")
-        file.expectLine("a blank line as upstream has it", function + 6, "")
-        file.expectLine("AC-8: after the state is shown and the header refreshed", function + 7, "updateRefreshViewState()")
+        file.expectLine("the `when` closes", function + 4, "}")
+        file.expectLine("a blank line as upstream has it", function + 5, "")
+        file.expectLine("AC-8: after the state is shown and the header refreshed", function + 6, "updateRefreshViewState()")
         file.expectLine("the function closes after it", offer + 1, "}")
         file.expectIn("handleResult", offer)
         assertEquals("the report is offered at one place", 1, Sources.count(file.text, "SkippedMessageUi"))
-        // AC-8: "when the refresh also has messages about channels that could not be loaded, those come first": upstream's own call stays.
-        file.one("handleItemsErrors(loadedState.itemsErrors)")
+        // AC-8 as amended on 2026-12-26: upstream shows no error message on the page, so none comes first.
+        assertEquals(0, Sources.count(file.text, "handleItemsErrors"))
     }
 
     // ---- FeedGroupDialog.kt: 2 added ----
@@ -589,7 +605,7 @@ class RefreshCooldownWiringTest {
             .filterValues { it > 0 }
 
         assertEquals("plan section 9: the marked lines per upstream file", EXPECTED.toSortedMap(), found.toSortedMap())
-        assertEquals(17, found.values.sum())
+        assertEquals(19, found.values.sum())
     }
 
     /** Plan section 2: "no import lines": `P.` is written out in the marked lines. */
@@ -667,7 +683,7 @@ class RefreshCooldownWiringTest {
 
     /**
      * The places of those lines that their own wiring tests pin and that this feature's edits
-     * come near (plan section 9: "`batchStored` directly after `.doOnNext(DatabaseConsumer())`;
+     * come near (plan section 9: "`batchStored` directly after `.doOnNext(DatabaseConsumer(results))`;
      * `.toList()` before the `postProcessFeed()` line (order, not adjacency); `started` and
      * `ended` directly after it and last").
      */
@@ -678,7 +694,7 @@ class RefreshCooldownWiringTest {
         val post = loader.one(".flatMap { x -> postProcessFeed().toSingleDefault(x.flatten()) }")
         val started = loader.one(".doOnSubscribe { ${LIVE_P}FeedRefreshLog.app.started(groupId) } // $LIVE")
         val ended = loader.one(".doFinally { ${LIVE_P}FeedRefreshLog.app.ended() } // $LIVE")
-        loader.expectAdjacent("feed-live-update: batchStored directly after the DatabaseConsumer", loader.one(".doOnNext(DatabaseConsumer())"), batch)
+        loader.expectAdjacent("feed-live-update: batchStored directly after the DatabaseConsumer", loader.one(".doOnNext(DatabaseConsumer(results))"), batch)
         loader.expectOrder(
             "stored, counted, trimmed by upstream (plan amendment of 2026-11-25), collected, post-processed",
             batch, loader.all.indexOfFirst { it.contains("forNotification()") }, loader.one(".toList()"), post
@@ -686,18 +702,18 @@ class RefreshCooldownWiringTest {
         loader.expectAdjacent("feed-live-update: started and ended directly after postProcessFeed() and last", post, started, ended)
         loader.expectLine("the chain ends with ended()", ended + 1, "}")
         assertEquals("subscription-scale's parameter is gone", 0, Sources.count(loader.text, "retainNewStreams"))
-        loader.expectIn("startLoading", batch, started, ended)
+        loader.expectIn("load", batch, started, ended)
 
         val feed = Marked("the features below", FEED_FRAGMENT)
         assertEquals("onPause", feed.functionAround(feed.one("viewModel.setOnScreen(false) // $SCALE")))
         assertEquals("onResume", feed.functionAround(feed.one("viewModel.setOnScreen(true) // $SCALE")))
         assertEquals("hideLoading", feed.functionAround(feed.one("feedBinding.swipeRefreshLayout.isRefreshing = liveRefresh // $LIVE")))
-        assertEquals("handleProgressState", feed.functionAround(feed.one("if (progressState.items != null) return handleLiveProgress(progressState.items) // $LIVE")))
+        assertEquals("handleResult", feed.functionAround(feed.one("is FeedState.ProgressState -> if (result.items != null) handleLiveProgress(result.items) else handleProgressState() // $LIVE")))
         assertEquals("updateRefreshViewState", feed.functionAround(feed.plain("(viewModel.stateLiveData.value as? FeedState.ProgressState)?.takeIf { it.items != null }?.let { feedBinding.refreshText.text = ${LIVE_P}FeedListRules.progressText(it.currentProgress, it.maxProgress, getString(R.string.feed_notification_loading), if (it.progressMessage > 0) getString(it.progressMessage) else null) } // $LIVE").single()))
         assertEquals("reloadContent", feed.functionAround(feed.one("if (${LIVE_P}FeedRefreshLog.app.runningElsewhere(groupId)) feedBinding.swipeRefreshLayout.isRefreshing = false // $LIVE")))
         // feed-live-update's own test: "handleResult calls updateRefreshViewState()", for every state.
         assertTrue(feed.plain("updateRefreshViewState()").any { feed.functionAround(it) == "handleResult" })
-        feed.one("is FeedState.ProgressState -> handleProgressState(result)")
+        feed.one("private fun handleProgressState() {")
 
         val tab = Marked("the features below", SUBSCRIPTION_FRAGMENT)
         tab.expectOrder(

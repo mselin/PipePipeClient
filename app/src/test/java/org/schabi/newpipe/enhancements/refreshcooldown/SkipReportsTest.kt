@@ -218,9 +218,6 @@ class SkipReportsTest {
     fun ac8_constants() {
         assertEquals(60_000L, SkipReports.OFFER_MILLIS)
         assertEquals("AC-8: \"goes away by itself\": 8 seconds", 8_000, SkipReports.MESSAGE_MILLIS)
-        assertEquals(3_500L, SkipReports.ERROR_MESSAGE_WAIT_MILLIS)
-        assertTrue("AC-8: \"those come first\": the wait outlasts the error message", SkipReports.ERROR_MESSAGE_WAIT_MILLIS > 2750)
-        assertTrue("and the report is still offered when the wait is over", SkipReports.OFFER_MILLIS > SkipReports.ERROR_MESSAGE_WAIT_MILLIS)
         assertEquals("org.schabi.newpipe.enhancements.refreshcooldown.FORCED", SkipReports.EXTRA_FORCED)
     }
 
