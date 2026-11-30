@@ -16,8 +16,8 @@ Updated PipePipeClient and PipePipeExtractor
 1. Client: `enhancements/base` onto `dev` `80661a4`, then each branch onto its parent's new head with the parent's old head as upstream. Check: per branch, `git diff <old> <new>` has the patch-id of upstream's diff; commit counts unchanged; `check-layers.sh origin/dev` and `--open-questions` pass. Done (old heads in local `refs/presync-20261130/*`).
 2. Extractor: `enhancements/base` onto `main` `8fa38a4`, then `fix/keep-tls-checks` and `docs/handover`; `build/device-test` = the fix. Check: same patch-id test. Done.
 3. Client `build/device-test` rebuilt (reset to base, merges in the usual order). Check: no conflicts; content = old + upstream's diff; full local build and unit tests. Done.
-4. Push every rebased branch with `--force-with-lease`; `enhancements/integration` = base in both repos. Check: `git ls-remote` equals the local heads.
-5. CI: `layers` and `unit-tests` on every client branch and PR, `extractor-tests` on the extractor; the `device-build` draft of the new `build/device-test`, certificate checked.
+4. Push every rebased branch with `--force-with-lease`; `enhancements/integration` = base in both repos. Check: `git ls-remote` equals the local heads. Done.
+5. CI: `layers` and `unit-tests` on every client branch and PR, `extractor-tests` on the extractor; the `device-build` draft of the new `build/device-test`, certificate checked. Done.
 
 ## Established
 
@@ -60,6 +60,7 @@ Findings of 2026-11-27 (from the owner's logs):
 ## Verification
 
 - Sync: all 17 client and 3 extractor branches: old -> new diff = upstream's diff (patch-id); `check-layers.sh` passed on all 16 client branches with commits; device-test merge without conflicts. Full local run of `build/device-test` `924c900`: 1984 unit tests, 2 skipped, 0 failed; APKs built.
+- CI after the push: `layers` and `unit-tests` passed on all 17 client branches and their PRs, `extractor-tests` on all 3 extractor branches. Draft `device-test-20261130-0035-924c900`: certificate SHA-256 `da396bcc...b136c8a`, `classes.dex` identical to the local build.
 - Before the sync: `build/device-test` `449193e`, 1984 unit tests, 2 skipped, 0 failed; CI green on every branch.
 - Unverified on a device: AC-8 and AC-9; the device checklists of all features; keep-position with the KeepPosition log.
 
@@ -74,7 +75,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install draft `device-test-20261127-1225-449193e` and run the AC-8/AC-9 device check (during a feed refresh: switch tabs, open a channel and return, search the Subscriptions tab, the group editor and "All" channels; `adb logcat -s Choreographer` must show no "Skipped" above 30 frames).
+Owner: install draft `device-test-20261130-0035-924c900` (449193e + upstream's two commits) and run the AC-8/AC-9 device check (during a feed refresh: switch tabs, open a channel and return, search the Subscriptions tab, the group editor and "All" channels; `adb logcat -s Choreographer` must show no "Skipped" above 30 frames).
 
 Candidate next tasks: keep-position for starts after a close and for Android Auto (needs the owner's spec answer and a KeepPosition log); the upstream `setRecovery` wrong-item position; refresh `enhancements/TODO.md` and `PROCESS.md` (branch list, PR targets); the native memory use.
 
