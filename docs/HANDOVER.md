@@ -7,16 +7,17 @@ Working state of the fork's enhancement work in `mselin/PipePipeClient` (this re
 
 ## Task
 
-Bootstrap only: create the handover docs in pipepipeclient and pipepipe & pipepipeextractor should redirect there from the design doc, roadmap and git log. No code changes. Open a PR.
+Updated PipePipeClient and PipePipeExtractor
+
+(The owner synced the forks with upstream on 2026-11-30: client `dev` `aa31606` -> `80661a4`, extractor `main` `375a425` -> `8fa38a4`, two upstream commits each. The task is to move every fork branch onto them.)
 
 ## Plan
 
-1. Client branch `docs/handover` from `enhancements/base`: `docs/HANDOVER-PROTOCOL.md` (skill sections 2-5 verbatim) and this file. Check: `diff` of the protocol against the skill is empty; this file is under 150 lines. Done.
-2. Client design doc and roadmap point here (one line at the top of `PROCESS.md` and `TODO.md`). Check: `grep -l docs/HANDOVER.md enhancements/*.md`. Done.
-3. Extractor branch `docs/handover` from `enhancements/base`: `docs/HANDOVER.md` redirect, one line in `enhancements/README.md`, commit message naming this file (so `git log` redirects). Check: `git show --stat`. Done.
-4. PipePipe branch `docs/handover` from `main`: `docs/HANDOVER.md` redirect, same commit message. Check: `git show --stat`. Done.
-5. Push the three branches; open one PR per repo inside the forks (client and extractor into `enhancements/base`, PipePipe into `main`). Check: each PR's base repo is `mselin/...`. Done.
-6. CI on the PRs. Check: check runs of the PR heads. Done.
+1. Client: `enhancements/base` onto `dev` `80661a4`, then each branch onto its parent's new head with the parent's old head as upstream. Check: per branch, `git diff <old> <new>` has the patch-id of upstream's diff; commit counts unchanged; `check-layers.sh origin/dev` and `--open-questions` pass. Done (old heads in local `refs/presync-20261130/*`).
+2. Extractor: `enhancements/base` onto `main` `8fa38a4`, then `fix/keep-tls-checks` and `docs/handover`; `build/device-test` = the fix. Check: same patch-id test. Done.
+3. Client `build/device-test` rebuilt (reset to base, merges in the usual order). Check: no conflicts; content = old + upstream's diff; full local build and unit tests. Done.
+4. Push every rebased branch with `--force-with-lease`; `enhancements/integration` = base in both repos. Check: `git ls-remote` equals the local heads.
+5. CI: `layers` and `unit-tests` on every client branch and PR, `extractor-tests` on the extractor; the `device-build` draft of the new `build/device-test`, certificate checked.
 
 ## Established
 
@@ -26,12 +27,12 @@ Owner's rules (verbatim where quoted):
 - "PR is like a free puppy. When you get one, you own it": follow up on your PRs; the owner merges.
 - Private: the owner's e-mail, uploaded backups and logs are never committed or sent anywhere; the debug keystore lives only in the Actions secret.
 
-Branches (heads on 2026-11-27):
-- Client: `dev` = upstream 5.6.0 (`aa31606`), never committed to. `enhancements/base` `57dba3f` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
+Branches (heads on 2026-11-30):
+- Client: `dev` = upstream `80661a4` (5.6.0 `aa31606` + EJS solver assets and SABR read-ahead batches), never committed to. `enhancements/base` `f5e1e81` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
 - Client PRs (branch -> base): #2 group-sort, #3 queue-guard, #4 default-open-action (on #3), #5 keep-position, #6 release-views, #7 group-dialog, #8 tls-checks, #9 crash-fixes, #10 backup-safety, #11 subscription-scale, #12 player-memory, #13 download-fixes, #14 crash-fixes-more (on #9), #15 feed-live-update (on #11), #16 refresh-cooldown (on #15). All others target `enhancements/integration`.
-- `build/device-test` `449193e`: reset to group-sort, then merge in order default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-cooldown. Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
-- Extractor: `main` = upstream `375a425`; `enhancements/base` `d78078e`; integration = base; `fix/keep-tls-checks` `65b1091` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
-- PipePipe: `main` = upstream v5.6.0 (`5c06ea7`); Issues on (findings filed 2026-11-16 as 1-23).
+- `build/device-test` `924c900`: reset to group-sort, then merge in order default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-cooldown. Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
+- Extractor: `main` = upstream `8fa38a4`; `enhancements/base` `bc793c3`; integration = base; `fix/keep-tls-checks` `99b14d2` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
+- PipePipe: `main` = upstream v5.6.0 (`5c06ea7`, upstream unchanged on 2026-11-30); Issues on (findings filed 2026-11-16 as 1-23).
 - Rulesets (owner-made): client "Default" (dev), "dev PR", "CI" (integration and `feature/**` require `layers` and `unit-tests`, admin bypass); extractor "Default", "main PR", "CI" (`extractor-tests`).
 
 Build and test:
@@ -52,16 +53,14 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Changes
 
-- Client `docs/handover` (`c7b140f`): `docs/HANDOVER-PROTOCOL.md`, `docs/HANDOVER.md`, pointer lines in `enhancements/PROCESS.md` and `enhancements/TODO.md`. PR mselin/PipePipeClient#17 into `enhancements/base`.
-- Extractor `docs/handover` (`25856a7`): `docs/HANDOVER.md` (redirect), pointer line in `enhancements/README.md`. PR mselin/PipePipeExtractor#2 into `enhancements/base`.
-- PipePipe `docs/handover` (`d76ca52`): `docs/HANDOVER.md` (redirect). PR mselin/PipePipe#28 into `main`; merging makes it the fork's only addition to `main`.
+- Sync of 2026-11-30: every client branch (`enhancements/base`, `docs/handover`, the 15 `feature/*`, `build/device-test`) and every extractor branch (`enhancements/base`, `fix/keep-tls-checks`, `docs/handover`, `build/device-test`) rebased onto the new upstream; no conflicts, no fork file changed. PRs keep their numbers.
+- Handover bootstrap (2026-11-27): client `docs/handover` (`docs/HANDOVER-PROTOCOL.md`, this file, pointer lines in `enhancements/PROCESS.md` and `TODO.md`), PR mselin/PipePipeClient#17 into `enhancements/base`; extractor `docs/handover` (`docs/HANDOVER.md` redirect, pointer line in `enhancements/README.md`), PR mselin/PipePipeExtractor#2 into `enhancements/base`; PipePipe `docs/handover` (`docs/HANDOVER.md` redirect), PR mselin/PipePipe#28 into `main`, which makes it the fork's only addition to `main`.
 - The redirect links point at the client's `enhancements/base`; they resolve once #17 is merged.
-- No code, test, spec or plan file changed by this task.
 
 ## Verification
 
-- Last full run before this task: `build/device-test` `449193e`, 1984 unit tests, 2 skipped, 0 failed; APK built; CI green on every branch; draft `device-test-20261127-1225-449193e`, certificate checked.
-- This task: protocol diff against the skill empty; `check-layers.sh origin/dev` passed locally; PR checks: client `layers` and `unit-tests` passed, extractor `extractor-tests` passed, PipePipe runs no checks on the PR.
+- Sync: all 17 client and 3 extractor branches: old -> new diff = upstream's diff (patch-id); `check-layers.sh` passed on all 16 client branches with commits; device-test merge without conflicts. Full local run of `build/device-test` `924c900`: 1984 unit tests, 2 skipped, 0 failed; APKs built.
+- Before the sync: `build/device-test` `449193e`, 1984 unit tests, 2 skipped, 0 failed; CI green on every branch.
 - Unverified on a device: AC-8 and AC-9; the device checklists of all features; keep-position with the KeepPosition log.
 
 ## Dead ends
