@@ -7,17 +7,22 @@ Working state of the fork's enhancement work in `mselin/PipePipeClient` (this re
 
 ## Task
 
-Updated PipePipeClient and PipePipeExtractor
+Updated PipePipe, PipePipeClient and PipePipeExtractor repos main to the same level as originals, make new build.
 
-(The owner synced the forks with upstream on 2026-11-30: client `dev` `aa31606` -> `80661a4`, extractor `main` `375a425` -> `8fa38a4`, two upstream commits each. The task is to move every fork branch onto them.)
+Also somehow Updating channels doesn't seem to work, check that.
+
+(Owner's message of 2026-12-11. Upstream moved: client `dev` `80661a4` -> `7cdb1ff` (25 commits: v5.6.1, v5.6.2, the video page back in Java (`efde586` reverts the #111 refactor), the Compose lists removed (`d76e680`), feed refresh reworked (`c3ec541`, `68f2e48`, `7ba6f34`, `7cdb1ff`)); extractor `main` `8fa38a4` -> `39dd1d5` (10 commits); PipePipe `main` `5c06ea7` -> `84ab76c` (5 commits).)
 
 ## Plan
 
-1. Client: `enhancements/base` onto `dev` `80661a4`, then each branch onto its parent's new head with the parent's old head as upstream. Check: per branch, `git diff <old> <new>` has the patch-id of upstream's diff; commit counts unchanged; `check-layers.sh origin/dev` and `--open-questions` pass. Done (old heads in local `refs/presync-20261130/*`).
-2. Extractor: `enhancements/base` onto `main` `8fa38a4`, then `fix/keep-tls-checks` and `docs/handover`; `build/device-test` = the fix. Check: same patch-id test. Done.
-3. Client `build/device-test` rebuilt (reset to base, merges in the usual order). Check: no conflicts; content = old + upstream's diff; full local build and unit tests. Done.
-4. Push every rebased branch with `--force-with-lease`; `enhancements/integration` = base in both repos. Check: `git ls-remote` equals the local heads. Done.
-5. CI: `layers` and `unit-tests` on every client branch and PR, `extractor-tests` on the extractor; the `device-build` draft of the new `build/device-test`, certificate checked. Done.
+Old heads of every branch: local `refs/presync-20261211/*`. The branches as they were before 5.6.0 (video page in Java): local tags `pre-560/*`.
+
+1. Extractor and PipePipe branches onto the new upstream. Check: old -> new diff has the patch-id of upstream's diff. Done locally (extractor base `be51098`, fix `9da2ef2`, docs `6531729`; PipePipe docs `e58b45d`), not pushed.
+2. Client base and the branches git rebases cleanly: base `8aba07d`, group-sort, group-dialog, backup-safety, download-fixes, tls-checks, release-views, player-memory, docs/handover. Check: unit tests of each in the device-test build. Rebased locally, tests not run.
+3. Client branches with conflicts, in place (the commit that conflicts is resolved, test commits that pin upstream lines are amended, plan amended): crash-fixes (`PlayerBroadcastReceiver.kt`), queue-guard and keep-position (hooks of `VideoDetailFragment.kt`/`DetailActions.kt` go back to `VideoDetailFragment.java`, compare `pre-560/*`), subscription-scale (Compose holders are gone; `FeedFragment.kt`, `SubscriptionListFragment.kt`), then the children default-open-action, crash-fixes-more, feed-live-update, refresh-cooldown (`FeedLoadManager.kt`, `FeedDAO.kt`, `FeedFragment.kt`; decide what upstream's own "feed list stays visible while updating" replaces). Check per branch: `check-layers.sh origin/dev`, its unit tests. In progress: the four parents are stopped in a rebase with conflicts.
+4. `build/device-test` rebuilt; full local build and unit tests. Check: 0 failures.
+5. Push everything with `--force-with-lease`; integration = base. CI on all branches; `device-build` draft, certificate checked; APK link to the owner.
+6. "Updating channels doesn't seem to work": investigation on the installed build `924c900` (snapshot worktrees `/home/user/wt/snapshot-924c900`, `/home/user/wt/snapshot-extractor-99b14d2`), see Subagent files. Check: a cause with evidence, or the log the owner must capture.
 
 ## Established
 
@@ -81,4 +86,4 @@ Candidate next tasks: keep-position for starts after a close and for Android Aut
 
 ## Subagent files
 
-None.
+- `docs/handover/updating-channels.md`: investigation of the owner's "Updating channels doesn't seem to work" on build `924c900`; running (started 2026-12-11).
