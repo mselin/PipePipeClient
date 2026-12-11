@@ -547,7 +547,7 @@ public final class VideoDetailFragment
                         PlaylistDialog.createCorrespondingDialog(
                                 getContext(),
                                 Collections.singletonList(new StreamEntity(currentInfo)),
-                                dialog -> dialog.show(getFM(), TAG)
+                                dialog -> { if (org.schabi.newpipe.enhancements.crashfixes.LateDialog.canShow(getFM())) dialog.show(getFM(), TAG); } // ENH:crash-fixes-more
                         )
                 );
             }
@@ -682,7 +682,7 @@ public final class VideoDetailFragment
                                         .filter(x -> ((StreamInfoItem) x).getUploaderName() != null)
                                         .map(x -> new StreamEntity((StreamInfoItem)x))
                                         .collect(Collectors.toList()),
-                                dialog -> dialog.show(getFM(), TAG)
+                                dialog -> { if (org.schabi.newpipe.enhancements.crashfixes.LateDialog.canShow(getFM())) dialog.show(getFM(), TAG); } // ENH:crash-fixes-more
                         )
                 );
             }
