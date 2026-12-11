@@ -599,6 +599,7 @@ public final class VideoDetailFragment
                         currentInfo.getSubChannelName());
             }
         } else if (id == R.id.detail_thumbnail_root_layout) {
+            if (org.schabi.newpipe.enhancements.queueguard.QueueGuard.onPageControl(this, currentInfo, () -> onClick(v))) return; // ENH:queue-guard
             if (currentInfo != null) {
                 pendingStartupTraceId = PlaybackStartupTrace.begin(
                         currentInfo.getId(), currentInfo.getUrl());
@@ -621,6 +622,7 @@ public final class VideoDetailFragment
                 player.hideControls(0, 0);
                 showSystemUi();
             } else {
+                if (org.schabi.newpipe.enhancements.queueguard.QueueGuard.onPageControl(this, currentInfo, () -> onClick(v))) return; // ENH:queue-guard
                 if (currentInfo != null) {
                     pendingStartupTraceId = PlaybackStartupTrace.begin(
                             currentInfo.getId(), currentInfo.getUrl());
@@ -1074,7 +1076,7 @@ public final class VideoDetailFragment
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(result -> {
                     isLoading.set(false);
-                    hideMainPlayerOnLoadingNewStream();
+                    final PlayQueue playing = org.schabi.newpipe.enhancements.queueguard.QueueGuard.playersQueueFor(result); if (playing != null) playQueue = playing; else hideMainPlayerOnLoadingNewStream(); // ENH:queue-guard
                     handleResult(result);
                     showContent();
                     if (addToBackStack) {
@@ -1416,6 +1418,7 @@ public final class VideoDetailFragment
     //////////////////////////////////////////////////////////////////////////*/
 
     private void openBackgroundPlayer() {
+        if (org.schabi.newpipe.enhancements.queueguard.QueueGuard.onPageControl(this, currentInfo, this::openBackgroundPlayer)) return; // ENH:queue-guard
 
         final boolean useExternalAudioPlayer = false;
 
@@ -1442,6 +1445,7 @@ public final class VideoDetailFragment
             PermissionHelper.showPopupEnablementToast(activity);
             return;
         }
+        if (org.schabi.newpipe.enhancements.queueguard.QueueGuard.onPageControl(this, currentInfo, this::openPopupPlayer)) return; // ENH:queue-guard
 
         // See UI changes while remote playQueue changes
         if (!isPlayerAvailable()) {
@@ -1551,6 +1555,7 @@ public final class VideoDetailFragment
     }
 
     private PlayQueue setupPlayQueueForIntent() {
+        final PlayQueue playing = org.schabi.newpipe.enhancements.queueguard.QueueGuard.playersQueueFor(currentInfo); if (playing != null) return playing; // ENH:queue-guard
         PlayQueue queue = playQueue;
         // Size can be 0 because queue removes bad stream automatically when error occurs
         if (queue == null || queue.isEmpty()) {
