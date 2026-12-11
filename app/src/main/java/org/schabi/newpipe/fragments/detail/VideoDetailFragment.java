@@ -1550,6 +1550,7 @@ public final class VideoDetailFragment
             playerService.stopForImmediateReusing();
             playerService.getView().setVisibility(View.GONE);
         } else {
+            org.schabi.newpipe.enhancements.keepposition.KeepPosition.onPageStopsPlayer(player, serviceId, url); // ENH:keep-position
             playerHolder.stopService();
         }
     }
