@@ -93,7 +93,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner's follow-up of 2026-12-11: "Updating channels" meant the feed refresh on a group and on "All" ("refresh can be quite slow"); then "yes, write the spec, queue it". New feature `refresh-queue`: branch `feature/refresh-queue` on `feature/refresh-cooldown`, `enhancements/refresh-queue/spec.md` committed (`0670058`), pushed, no PR yet. Next action: the owner reads the spec (choices to confirm: Cancel drops the waiting requests too; a group asked for while "All" runs still waits; nothing kept across a restart); then the plan layer.
+Feature `refresh-queue` (owner, 2026-12-11: "write the spec, queue it", then "yes, go on to the plan"; the owner also reports that the refresh works well on build `0016e30`): branch `feature/refresh-queue` on `feature/refresh-cooldown`, spec `0670058` (accepted), plan `ce90504`, pushed, no PR yet. Next action: the owner answers Q1-Q3 in `enhancements/refresh-queue/questions.md` (or accepts the working assumptions); the answers go into a `spec(refresh-queue):` commit, then the Tests layer.
 
 Owner: install draft `device-test-20261211-1020-0016e30` (drafts are only visible when signed in to GitHub as the repo owner) and try one refresh at a time; if a single refresh still does nothing, capture the log in Established.
 
