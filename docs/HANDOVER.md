@@ -79,7 +79,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 - Local, `build/device-test` `0016e30` with the extractor on `9da2ef2`: 1982 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs (5.6.2) built. `check-layers.sh origin/dev` and `--open-questions` pass on device-test; the layer check passes on each adapted branch against its parent.
 - Extractor: old -> new diff = upstream's diff (patch-id) on all three branches.
-- CI and the device-build draft after the push: pending when this was written; check the Actions runs of the heads above.
+- CI and the device-build draft after the push: `layers` and `unit-tests` passed on all 17 client branches, `extractor-tests` on the 3 extractor branches (one run on `fix/keep-tls-checks` failed resolving Gradle plugins and was re-run). Draft `device-test-20261211-1020-0016e30`: certificate SHA-256 `da396bcc...b136c8a`, `classes.dex` identical to the local build.
 - Unverified on a device: everything adapted in this sync (queue-guard P1-P6, keep-position F1 and crash-fixes-more C1d on the Java video page; the feed during a refresh on top of upstream's new page); AC-8 and AC-9 of subscription-scale; the device checklists of all features.
 
 ## Dead ends
@@ -93,7 +93,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install the newest `device-test-*` draft and say what "Updating channels" meant (feed refresh on "All" or a group, or the channel picker of a group) and whether it still happens on this build. Read the note at the end of `enhancements/feed-live-update/spec.md`.
+Owner: install draft `device-test-20261211-1020-0016e30` and say what "Updating channels" meant (feed refresh on "All" or a group, or the channel picker of a group) and whether it still happens on this build. Read the note at the end of `enhancements/feed-live-update/spec.md`.
 
 Candidate next tasks: make a dropped refresh request and an all-skipped refresh say so on screen, and log the cooldown decision (loaded/skipped counts); keep-position for starts after a close and for Android Auto; the upstream `setRecovery` wrong-item position; refresh `enhancements/TODO.md` and `PROCESS.md`; the native memory use.
 
