@@ -93,9 +93,11 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install draft `device-test-20261211-1020-0016e30` and say what "Updating channels" meant (feed refresh on "All" or a group, or the channel picker of a group) and whether it still happens on this build. Read the note at the end of `enhancements/feed-live-update/spec.md`.
+Owner's follow-up of 2026-12-11: "Updating channels" meant the feed refresh on a group and on "All" ("refresh can be quite slow"); then "yes, write the spec, queue it". New feature `refresh-queue`: branch `feature/refresh-queue` on `feature/refresh-cooldown`, `enhancements/refresh-queue/spec.md` committed (`0670058`), pushed, no PR yet. Next action: the owner reads the spec (choices to confirm: Cancel drops the waiting requests too; a group asked for while "All" runs still waits; nothing kept across a restart); then the plan layer.
 
-Candidate next tasks: make a dropped refresh request and an all-skipped refresh say so on screen, and log the cooldown decision (loaded/skipped counts); keep-position for starts after a close and for Android Auto; the upstream `setRecovery` wrong-item position; refresh `enhancements/TODO.md` and `PROCESS.md`; the native memory use.
+Owner: install draft `device-test-20261211-1020-0016e30` (drafts are only visible when signed in to GitHub as the repo owner) and try one refresh at a time; if a single refresh still does nothing, capture the log in Established.
+
+Candidate next tasks: keep-position for starts after a close and for Android Auto; the upstream `setRecovery` wrong-item position; refresh `enhancements/TODO.md` and `PROCESS.md`; the native memory use.
 
 ## Subagent files
 
