@@ -463,7 +463,9 @@ class FeedLiveWiringTest {
             text
         )
         assertEquals(")", file.squeezed[text - 1])
-        assertEquals("the function closes after it", "}", file.squeezed[text + 1])
+        // refresh-queue adds its waiting line directly after this one; then the function closes
+        val after = if (file.squeezed[text + 1].endsWith("//ENH:refresh-queue")) text + 2 else text + 1
+        assertEquals("the function closes after it", "}", file.squeezed[after])
         // handleResult still ends with the call, for every state.
         assertTrue("handleResult calls updateRefreshViewState()", file.plain("updateRefreshViewState()").any { file.functionAround(it) == "handleResult" })
     }
