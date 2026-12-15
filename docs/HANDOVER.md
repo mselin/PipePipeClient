@@ -84,6 +84,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 - Local, `build/device-test` `85c77aa` (same tree as the tested merge) with the extractor on `6c8d780`: 2039 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs built. `check-layers.sh origin/dev` and `--open-questions` pass on `feature/refresh-queue` and on the build branch.
 - CI and the device-build draft after the push: `layers` and `unit-tests` passed on all 17 synced client branches (one `unit-tests` run on feed-live-update failed resolving a Gradle plugin and was re-run), `extractor-tests` on the 3 extractor branches. Draft `device-test-20261215-0917-0666077`: certificate SHA-256 `da396bcc...b136c8a`; all 39 dex files identical to the local build.
+- CI for `85c77aa`/`989e14e`: `layers`, `unit-tests`, `apk` passed. Draft `device-test-20261215-0934-85c77aa`: certificate `da396bcc...b136c8a`, all 39 dex files identical to the local build. PR mselin/PipePipeClient#18 (refresh-queue -> refresh-cooldown) open.
 - Unverified on a device: all of `refresh-queue` (the service restarting itself for the next request, the up-to-3 s gap between two refreshes in which Cancel has nothing to cancel, the notification count); everything adapted in the syncs of 2026-12-11 and 2026-12-15; the review's cause (needs the log above). The draft of 0666077 (CI line above) is the build without refresh-queue.
 
 ## Dead ends
@@ -98,7 +99,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install draft `device-test-20261215-0917-0666077` (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
+Owner: install draft `device-test-20261215-0934-85c77aa` (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
 
 Next action here: follow the `refresh-queue` PR and the device-build draft of `85c77aa`; then the owner's device checklist (plan section 10): pull on group A then B (message, waiting line, notification count), pull twice (already waiting), Cancel, leave the app mid-queue, pull inside the cooldown ("Nothing refreshed" with Refresh anyway).
 
