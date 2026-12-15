@@ -30,3 +30,25 @@ and what it loses, and names the wait of up to 3 seconds.
 
 ## A3 spec
 Accepted by the owner on 2026-12-15. AC-6 has the third message.
+
+## Q4 tests -> plan
+Four points where the tests need more than the plan's signatures give:
+1. Section 3 has `next()` clear `running`, and section 4 says a request that arrives during
+   the wait gets `Waits(null)` while the head still waits. Both hold only if the end and the
+   start of the next are two calls. The tests use `ended()` (clears `running`) at the end of a
+   refresh and `next()` (removes and returns the head) after the wait.
+2. `QueueTexts` is listed as plain Kotlin but is to return a resource id, which a plain file
+   may not name. The tests use `QueueTexts.notice(outcome, nameOf): NoticeText?` with
+   `NoticeText(message: QueueMessage, name: String?)` and an enum `QueueMessage` of the five
+   messages, and `QueueTexts.nothingRefreshed(report): Boolean`; the glue maps to resources.
+   The message with a name is the string `enh_refresh_queue_waits_behind`, the one without
+   `enh_refresh_queue_waits`.
+3. The three seconds are the constant `END_WAIT_MILLIS` next to the top-level function
+   `endTaken(events, timeoutMillis, scheduler)` in `EndWait.kt`.
+4. The instrumented `QueueServiceTest` needs a device database in which a refresh has
+   nothing to load and an end that some page takes; it cannot be run here and would only be
+   compiled. Working assumption: not written; device checklist steps 1, 4 and 5 cover it.
+
+## A4 plan
+All four accepted; the plan's sections 3, 4, 5 and 10 are amended in the commit that adds
+this answer.

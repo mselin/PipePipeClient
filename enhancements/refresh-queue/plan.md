@@ -290,3 +290,51 @@ refreshed: all n channels…", *Refresh anyway* works, also when pressed during 
    posts no progress.
 5. **Feed names** in messages are known only for pages opened in this process; otherwise the
    unnamed text is used.
+
+## Amendment, 2026-12-15: answers to Q4, and upstream 110db45
+
+- Section 3: the end of a refresh is two calls. `ended()` clears `running` when the refresh
+  ends; `next()` removes and returns the head of `waiting` after the wait of section 4. So
+  during the wait nothing is running, the head is still waiting, and a new request gets
+  `Waits(null)`. Where section 4 says "`next()` (clears `running`)" read `ended()`.
+- Section 5: `QueueTexts.notice(outcome, nameOf): NoticeText?` returns
+  `NoticeText(message: QueueMessage, name: String?)`, `QueueMessage` being an enum of the five
+  messages (`WAITS_BEHIND`, `WAITS`, `ALREADY_RUNNING`, `ALREADY_WAITING`, `ALL_IS_WAITING`);
+  `Starts` gives `null`. `QueueTexts.nothingRefreshed(report): Boolean`. The glue maps the
+  enum to the strings `enh_refresh_queue_waits_behind`, `_waits`, `_already_running`,
+  `_already_waiting`, `_all_waiting`.
+- Section 4: `END_WAIT_MILLIS = 3_000L`, next to the top-level `endTaken` in `EndWait.kt`.
+- Section 10: no instrumented test; device checklist steps 1, 4 and 5 stand for it.
+- Upstream `110db45`: the page now reads the group's name from the database after the view
+  is made (`groupName` can change). The bind line is unchanged; the name remembered for
+  messages is the one at binding time, and the unnamed text covers an empty one.
+- Section 4 (answer A6): `FeedEventManager.reset()` hides its idle from current subscribers, so
+  the glue gives `endTaken` the holder's value sampled every 150 ms through a fresh
+  subscription each time. The next refresh therefore starts at most about 150 ms after the
+  page has taken the end.
+
+## Amendment, 2026-12-26: on upstream 5c0c1cc
+
+Upstream `a3a6838` removed the result events and `FeedEventManager.reset()`. The end of a
+refresh is an `IdleEvent` that `FeedLoadManager.startLoading` posts on the main thread
+before the service's callback runs `stopService()`. Nothing tells that a page has shown it.
+
+- Section 4 and section 3 (`EndWait.kt`): `endTaken(events, timeoutMillis, scheduler)` and
+  `END_WAIT_MILLIS` are replaced by `endPause(pauseMillis = END_PAUSE_MILLIS, scheduler)`
+  with `END_PAUSE_MILLIS = 500`: a `Completable.timer`. `QueueService.continueWith` waits
+  for it and then does what it did; the 150 ms sampling of the holder (answer A6) is gone.
+- Why a pause is still needed: a feed page's stream is `throttleLatest(120 ms)`, which
+  keeps only the latest item. The first progress event of the next refresh, posted inside
+  that time, would replace the idle event, and the page would get neither its final list
+  nor the skipped message. After 120 ms the idle event has left the throttle and is ahead
+  of every later event. 500 ms leaves room; the query that follows needs no waiting for,
+  because the stream keeps its order.
+- Section 8, `FeedLoadService.kt`: the four marked lines are unchanged. Upstream's error
+  callback now calls `stopService()` itself (`handleError` is gone), so a failed refresh
+  still reaches `continueWith`.
+- Section 10, `EndWaitTest`: the pause's length and timing, and the throttle case above
+  with and without the pause.
+- Section 12, risk 2 reads: half a second between two refreshes, always.
+- `SkippedMessageUi` (refresh-cooldown's file, edited by this feature): `offer(fragment,
+  groupId)` as amended there; this feature's change (`EndReports`, the second text) is
+  unchanged.
