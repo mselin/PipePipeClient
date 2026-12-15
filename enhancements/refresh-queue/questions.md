@@ -52,3 +52,14 @@ Four points where the tests need more than the plan's signatures give:
 ## A4 plan
 All four accepted; the plan's sections 3, 4, 5 and 10 are amended in the commit that adds
 this answer.
+
+## Q5 tests -> plan
+Three tests of the parent features pin lines this feature changes, as plan section 7
+expected for one of them: `NewFilesSourceTest` (refresh-cooldown) pins `SkipReports.app` in
+the two edited files, and `FeedLiveWiringTest` (feed-live-update) pins that its progress line
+is the last line of `updateRefreshViewState()`. Working assumption: both are amended on this
+branch in their own `test(<feature>):` commits; nothing else of the parents' tests changes.
+
+## A5 plan
+Accepted. The waiting line must follow the progress line to replace it (answer A1), so the
+parent's test now allows this feature's line between its line and the closing brace.
