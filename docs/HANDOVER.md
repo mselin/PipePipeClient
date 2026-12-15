@@ -83,7 +83,7 @@ Findings of 2026-11-27 (from the owner's logs):
 ## Verification
 
 - Local, `build/device-test` `0666077` with the extractor on `6c8d780`: 1982 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs built. `check-layers.sh origin/dev` passes; each adapted branch passes against its parent.
-- CI and the device-build draft after the push: pending when this was written; check the Actions runs of the heads above.
+- CI and the device-build draft after the push: `layers` and `unit-tests` passed on all 17 synced client branches (one `unit-tests` run on feed-live-update failed resolving a Gradle plugin and was re-run), `extractor-tests` on the 3 extractor branches. Draft `device-test-20261215-0917-0666077`: certificate SHA-256 `da396bcc...b136c8a`; all 39 dex files identical to the local build.
 - Not run: the `refresh-queue` tests (no code yet). Unverified on a device: everything adapted in the syncs of 2026-12-11 and 2026-12-15; the review's cause (needs the log above).
 
 ## Dead ends
@@ -98,7 +98,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install the newest `device-test-*` draft (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
+Owner: install draft `device-test-20261215-0917-0666077` (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
 
 Next action here: the Code layer of `refresh-queue` when the owner asks for it (plan sections 2-8 and the amendment; tests are in place).
 
