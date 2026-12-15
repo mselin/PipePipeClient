@@ -50,10 +50,14 @@ the same feed loader, feed page and messages.
   - kept: that it waits, and for which feed's refresh ("Refreshing «Music» first. This feed
     is refreshed after it.");
   - not kept because the same feed is already running or waiting: that it is already
-    running, or already waiting.
+    running, or already waiting;
+  - not kept because "All" is waiting (AC-3): that a refresh of all channels is already
+    waiting and includes this feed.
   The pull indicator does not go back silently any more.
 - **AC-7** While a page's own feed is waiting, the line above its list says so in place of
-  "Feed last updated: …", and the pull indicator is off. When its refresh starts, the page
+  "Feed last updated: …", and the pull indicator is off. The exception is a page that is
+  showing the running refresh's results arrive (the "All" page while a group is refreshed):
+  there the line says that the feed is waiting and the indicator stays on. When its refresh starts, the page
   shows it like any refresh. A page whose feed is neither running nor waiting shows nothing
   of all this, as today.
 - **AC-8** The refresh notification shows the running refresh as today and, when requests
@@ -62,8 +66,11 @@ the same feed loader, feed page and messages.
   request. The pages that were waiting go back to "Feed last updated: …".
 - **AC-10** Each refresh ends as today on its own page: the messages about channels that
   could not be loaded, the count of feeds not loaded, the highlighting of new items, and the
-  skipped message of `refresh-cooldown`. Each is shown for the refresh it belongs to, also
-  when the next refresh has already started.
+  skipped message of `refresh-cooldown`. The next refresh waits up to 3 seconds for the
+  open page to show this. A feed whose page is not on screen when its refresh ends, and
+  which is followed by another refresh, later shows the right list, the count of feeds not
+  loaded and (within a minute) the skipped message, but not the list of channels that could
+  not be loaded and not the highlighting of that refresh.
 
 ### Nothing was refreshed
 
@@ -94,3 +101,19 @@ the same feed loader, feed page and messages.
 - Keeping waiting requests across a restart of the app.
 - Merging a waiting group request into a later request for "All" (the group is refreshed
   first, then "All" skips its channels through their cooldown).
+
+## Note, 2026-12-26: upstream 5c0c1cc
+
+Upstream changed how a refresh ends (see the notes of this date in `feed-live-update` and
+`refresh-cooldown`). For AC-10 that means:
+
+- "As today" no longer includes messages about channels that could not be loaded: upstream
+  removed them from the feed page. The count of feeds not loaded, the highlighting of new
+  items and the skipped message are unchanged.
+- "The next refresh waits up to 3 seconds for the open page to show this" becomes: the next
+  refresh starts half a second after the end of the one before. Upstream no longer offers
+  a way to tell that a page has shown the end, and half a second is enough for the page on
+  screen to receive it; it is shorter than the wait it replaces in the case where no page
+  was on screen.
+- The last sentence loses its exception "but not the list of channels that could not be
+  loaded", which no page shows any more.
