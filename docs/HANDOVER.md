@@ -29,7 +29,7 @@ Old heads: local `refs/presync-20261215/*` (lost with the container; the remote 
    - backup-safety: upstream's two plugin cookie-override keys are listed in `REVIEWED_NOT_LOGIN` (stored in `plugin_<id>` files that no export reads).
 2. `build/device-test` rebuilt, full local build and tests. Done, 0 failures.
 3. Push, CI, device-build draft, certificate. See Verification.
-4. `refresh-queue` Tests layer. Done: spec answers A1-A3, Q4/A4 (plan amended), six test classes in `app/src/test/.../refreshqueue/`. They do not compile until the Code layer exists, so the branch's `unit-tests` check is red by design. Not in `build/device-test`.
+4. `refresh-queue` Tests and Code layers. Done 2026-12-15: six test classes and six source files in `.../enhancements/refreshqueue/`, 4 marked lines in `FeedLoadService.kt`, 2 in `FeedFragment.kt`, two refresh-cooldown files edited (report kept per feed in `EndReports`). Q1-Q6 answered. Check: suite green, layer check passes, merged last into `build/device-test`.
 5. Review of build `0016e30` for "worked for days, then slow and crashy". Done, see Established.
 
 ## Established
@@ -43,7 +43,7 @@ Owner's rules (verbatim where quoted):
 Branches (heads on 2026-12-15):
 - Client: `dev` = upstream `110db45` (5.6.2 and later), never committed to. `enhancements/base` `6569827` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
 - Client PRs (branch -> base): #2 group-sort, #3 queue-guard, #4 default-open-action (on #3), #5 keep-position, #6 release-views, #7 group-dialog, #8 tls-checks, #9 crash-fixes, #10 backup-safety, #11 subscription-scale, #12 player-memory, #13 download-fixes, #14 crash-fixes-more (on #9), #15 feed-live-update (on #11), #16 refresh-cooldown (on #15). All others target `enhancements/integration`.
-- `build/device-test` `0666077`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-cooldown. Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
+- `build/device-test` `85c77aa`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-queue (which contains refresh-cooldown). Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
 - Extractor: `main` = upstream `81fe8ef`; `enhancements/base` `4856ef6`; integration = base; `fix/keep-tls-checks` `6c8d780` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
 - PipePipe: `main` = upstream `ad91577`; Issues on (findings filed 2026-11-16 as 1-23).
 - Rulesets (owner-made): client "Default" (dev), "dev PR", "CI" (integration and `feature/**` require `layers` and `unit-tests`, admin bypass); extractor "Default", "main PR", "CI" (`extractor-tests`).
@@ -76,15 +76,15 @@ Findings of 2026-11-27 (from the owner's logs):
 ## Changes
 
 - Sync of 2026-12-15: all client, extractor and PipePipe branches rebased onto the new upstream; five client features adapted (Plan step 1). PRs keep their numbers.
-- `feature/refresh-queue` (on `feature/refresh-cooldown`, no PR yet): spec, plan, tests; head `7641938`.
+- `feature/refresh-queue` (on `feature/refresh-cooldown`): spec, plan, tests, code; head `989e14e`; PR into `feature/refresh-cooldown` inside the fork. `FeedEventManager.reset()` hides its idle from current subscribers (`FeedEventManager.kt:22-26`), so `QueueService` samples the holder every 150 ms to see that the page took the end (Q6/A6).
 - Sync of 2026-12-11: video-page hooks moved to Java, Compose hooks dropped, feed-live-update adapted to upstream's own "list stays visible".
 - Handover bootstrap (2026-11-27): client PR mselin/PipePipeClient#17, extractor PR mselin/PipePipeExtractor#2, PipePipe PR mselin/PipePipe#28.
 
 ## Verification
 
-- Local, `build/device-test` `0666077` with the extractor on `6c8d780`: 1982 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs built. `check-layers.sh origin/dev` passes; each adapted branch passes against its parent.
+- Local, `build/device-test` `85c77aa` (same tree as the tested merge) with the extractor on `6c8d780`: 2039 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs built. `check-layers.sh origin/dev` and `--open-questions` pass on `feature/refresh-queue` and on the build branch.
 - CI and the device-build draft after the push: `layers` and `unit-tests` passed on all 17 synced client branches (one `unit-tests` run on feed-live-update failed resolving a Gradle plugin and was re-run), `extractor-tests` on the 3 extractor branches. Draft `device-test-20261215-0917-0666077`: certificate SHA-256 `da396bcc...b136c8a`; all 39 dex files identical to the local build.
-- Not run: the `refresh-queue` tests (no code yet). Unverified on a device: everything adapted in the syncs of 2026-12-11 and 2026-12-15; the review's cause (needs the log above).
+- Unverified on a device: all of `refresh-queue` (the service restarting itself for the next request, the up-to-3 s gap between two refreshes in which Cancel has nothing to cancel, the notification count); everything adapted in the syncs of 2026-12-11 and 2026-12-15; the review's cause (needs the log above). The draft of 0666077 (CI line above) is the build without refresh-queue.
 
 ## Dead ends
 
@@ -100,7 +100,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 Owner: install draft `device-test-20261215-0917-0666077` (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
 
-Next action here: the Code layer of `refresh-queue` when the owner asks for it (plan sections 2-8 and the amendment; tests are in place).
+Next action here: follow the `refresh-queue` PR and the device-build draft of `85c77aa`; then the owner's device checklist (plan section 10): pull on group A then B (message, waiting line, notification count), pull twice (already waiting), Cancel, leave the app mid-queue, pull inside the cooldown ("Nothing refreshed" with Refresh anyway).
 
 Candidate next tasks: the list-update race of `FeedListUpdate.kt:44-48` (make the refresh-time update asynchronous too, or cancel the pending one); a backoff for channels that fail repeatedly; keep-position for starts after a close and for Android Auto; refresh `enhancements/TODO.md` and `PROCESS.md`.
 
