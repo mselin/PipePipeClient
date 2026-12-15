@@ -219,6 +219,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), BackPressable {
         viewModel = ViewModelProvider(this, factory).get(FeedViewModel::class.java)
         showPlayedItems = viewModel.getShowPlayedItemsFromPreferences()
         viewModel.stateLiveData.observe(viewLifecycleOwner) { it?.let(::handleResult) }
+        org.schabi.newpipe.enhancements.refreshqueue.QueuePage.bind(this, groupId, groupName) { updateRefreshViewState() } // ENH:refresh-queue
 
         groupAdapter = GroupieAdapter().apply {
             setOnItemClickListener(listenerStreamItem)
@@ -995,6 +996,7 @@ class FeedFragment : BaseStateFragment<FeedState>(), BackPressable {
             oldestSubscriptionUpdate?.let { Localization.relativeTime(it) } ?: "—"
         )
         (viewModel.stateLiveData.value as? FeedState.ProgressState)?.takeIf { it.items != null }?.let { feedBinding.refreshText.text = org.schabi.newpipe.enhancements.feedliveupdate.FeedListRules.progressText(it.currentProgress, it.maxProgress, getString(R.string.feed_notification_loading), if (it.progressMessage > 0) getString(it.progressMessage) else null) } // ENH:feed-live-update
+        org.schabi.newpipe.enhancements.refreshqueue.QueuePage.waitingLine(requireContext(), groupId)?.let { feedBinding.refreshText.text = it } // ENH:refresh-queue
     }
 
     /**

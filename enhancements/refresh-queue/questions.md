@@ -63,3 +63,14 @@ branch in their own `test(<feature>):` commits; nothing else of the parents' tes
 ## A5 plan
 Accepted. The waiting line must follow the progress line to replace it (answer A1), so the
 parent's test now allows this feature's line between its line and the closing brace.
+
+## Q6 code -> plan
+Section 4 has the wait end when `FeedEventManager.events()` shows "idle". That stream never
+shows the idle of a reset to those already subscribed: `reset()` hides the item it posts
+(`FeedEventManager.kt:22-26`), so only a new subscription sees it, and the wait would always
+last the full three seconds unless the page was done before it began. Working assumption:
+the glue reads the holder again every 150 ms (a fresh subscription each time) and gives
+`endTaken` that sequence; `endTaken` and its tests are unchanged.
+
+## A6 plan
+Accepted; noted in the plan's amendment.
