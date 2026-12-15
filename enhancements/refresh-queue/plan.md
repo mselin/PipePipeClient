@@ -290,3 +290,25 @@ refreshed: all n channels…", *Refresh anyway* works, also when pressed during 
    posts no progress.
 5. **Feed names** in messages are known only for pages opened in this process; otherwise the
    unnamed text is used.
+
+## Amendment, 2026-12-15: answers to Q4, and upstream 110db45
+
+- Section 3: the end of a refresh is two calls. `ended()` clears `running` when the refresh
+  ends; `next()` removes and returns the head of `waiting` after the wait of section 4. So
+  during the wait nothing is running, the head is still waiting, and a new request gets
+  `Waits(null)`. Where section 4 says "`next()` (clears `running`)" read `ended()`.
+- Section 5: `QueueTexts.notice(outcome, nameOf): NoticeText?` returns
+  `NoticeText(message: QueueMessage, name: String?)`, `QueueMessage` being an enum of the five
+  messages (`WAITS_BEHIND`, `WAITS`, `ALREADY_RUNNING`, `ALREADY_WAITING`, `ALL_IS_WAITING`);
+  `Starts` gives `null`. `QueueTexts.nothingRefreshed(report): Boolean`. The glue maps the
+  enum to the strings `enh_refresh_queue_waits_behind`, `_waits`, `_already_running`,
+  `_already_waiting`, `_all_waiting`.
+- Section 4: `END_WAIT_MILLIS = 3_000L`, next to the top-level `endTaken` in `EndWait.kt`.
+- Section 10: no instrumented test; device checklist steps 1, 4 and 5 stand for it.
+- Upstream `110db45`: the page now reads the group's name from the database after the view
+  is made (`groupName` can change). The bind line is unchanged; the name remembered for
+  messages is the one at binding time, and the unnamed text covers an empty one.
+- Section 4 (answer A6): `FeedEventManager.reset()` hides its idle from current subscribers, so
+  the glue gives `endTaken` the holder's value sampled every 150 ms through a fresh
+  subscription each time. The next refresh therefore starts at most about 150 ms after the
+  page has taken the end.
