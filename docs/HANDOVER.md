@@ -7,29 +7,30 @@ Working state of the fork's enhancement work in `mselin/PipePipeClient` (this re
 
 ## Task
 
-Updated PipePipe, PipePipeClient and PipePipeExtractor repos main to the same level as originals, make new build.
+yes, accepted, write the tests
 
-Also somehow Updating channels doesn't seem to work, check that.
+Did you make sabotaged version of PipePipe client? At first the version worked well for few days, now it is not working so well. Same thing happened previously.
 
-(Owner's message of 2026-12-11. Upstream moved: client `dev` `80661a4` -> `7cdb1ff` (25 commits: v5.6.1, v5.6.2, the video page back in Java (`efde586` reverts the #111 refactor), the Compose lists removed (`d76e680`), feed refresh reworked (`c3ec541`, `68f2e48`, `7ba6f34`, `7cdb1ff`)); extractor `main` `8fa38a4` -> `39dd1d5` (10 commits); PipePipe `main` `5c06ea7` -> `84ab76c` (5 commits).)
+Updated PipePipe, PipePipeClient and PipePipeExtractor to the upstream versions, make new build.
+
+Also do the review, because last version worked perfectly till today morning, and today morning it's update started slowing down and becoming crashy
+
+(Owner's messages of 2026-12-15. "accepted" = the working assumptions Q1-Q3 of `refresh-queue`. Upstream moved: client `dev` `7cdb1ff` -> `110db45` (15 commits: feed default switched to the RSS path `86ac238`, error handling reworked `110db45`, playlist-thumbnail crash fixed `b6c708c`, plugin token accounts); extractor `main` `39dd1d5` -> `81fe8ef`; PipePipe `main` `84ab76c` -> `ad91577`.)
 
 ## Plan
 
-Old heads of every branch: local `refs/presync-20261211/*`. The branches as they were before 5.6.0: local tags `pre-560/*`.
+Old heads: local `refs/presync-20261215/*` (lost with the container; the remote had them before the push).
 
-1. Extractor and PipePipe branches onto the new upstream. Check: old -> new diff has the patch-id of upstream's diff. Done, pushed.
-2. Client base and the branches git rebases cleanly (base, group-sort, group-dialog, backup-safety, download-fixes, tls-checks, release-views, player-memory, default-open-action, docs/handover). Done.
-3. Client branches with conflicts or broken tests, resolved in place (the conflicting commit is resolved, test and plan commits are amended with `--fixup` + `rebase -i --autosquash`, each plan got an amendment dated 2026-12-11). Check per branch: `check-layers.sh`, its unit tests. Done.
-   - crash-fixes: `PlayerBroadcastReceiver.kt` hook moved to upstream's `ACTION_SEEK_TO` branch (same line text).
-   - queue-guard: P1-P6 moved from `VideoDetailFragment.kt` to `VideoDetailFragment.java`; `QueueGuard.kt` uses `expandMainPlayer(context)` and the `ACTION_SEEK_TO` broadcast instead of the removed `DetailPlayerEvents`.
-   - keep-position: F1 moved to `VideoDetailFragment.java`.
-   - subscription-scale: the 4 hooks in the removed Compose files dropped; now 32 lines in 9 files.
-   - crash-fixes-more: C1d is two lines of `VideoDetailFragment.java` (tap and long press); 46 lines in 12 files.
-   - feed-live-update: upstream `7cdb1ff` keeps the list visible itself and removed the in-page progress display and `isRefreshing`. Our line in `handleProgressState` became a changed line at its call site in `handleResult`; FeedFragment is 6 added, 6 changed. `spec.md` has a note of 2026-12-11 (AC-1 and AC-4 are now upstream's, AC-6 is the pull indicator) for the owner to read.
-   - refresh-cooldown: no line moved; its wiring test follows feed-live-update's new line, and `notifications_settings.xml` lost upstream's "fetch channel tabs" entry.
-4. `build/device-test` rebuilt; full local build and unit tests. Check: 0 failures. Done.
-5. Push everything with `--force-with-lease`; integration = base. CI on all branches; `device-build` draft, certificate checked; APK link to the owner. See Verification.
-6. "Updating channels doesn't seem to work": read on the installed build `924c900`. Done, see Established; the owner still has to say which page they meant.
+1. Sync onto the new upstream. Done: extractor and PipePipe clean (patch-id of old -> new diff = upstream's diff). Client: 14 branches clean, 4 adapted in place with plan amendments dated 2026-12-15:
+   - keep-position: `PlayerErrorHandler.kt` was rewritten upstream; the `onErrorBegin` line is again the first statement after the log line.
+   - release-views: upstream's `BaseStateFragment` now clears and null-checks `errorPanelHelper` itself; our guards there are dropped, two lines stay (`emptyStateView`, `loadingProgressBar` set to null). `ChannelVideosFragment.onDestroyView` kept.
+   - crash-fixes: upstream removed `ChannelFragment.isContentUnsupported()`; the `onResume` condition is one line, the method 8 marked lines.
+   - crash-fixes-more: upstream fixed the playlist-without-thumbnail crash (`b6c708c`); our line is dropped, 45 lines in 11 files; spec note (the playlist now takes the added video's thumbnail).
+   - backup-safety: upstream's two plugin cookie-override keys are listed in `REVIEWED_NOT_LOGIN` (stored in `plugin_<id>` files that no export reads).
+2. `build/device-test` rebuilt, full local build and tests. Done, 0 failures.
+3. Push, CI, device-build draft, certificate. See Verification.
+4. `refresh-queue` Tests layer. Done: spec answers A1-A3, Q4/A4 (plan amended), six test classes in `app/src/test/.../refreshqueue/`. They do not compile until the Code layer exists, so the branch's `unit-tests` check is red by design. Not in `build/device-test`.
+5. Review of build `0016e30` for "worked for days, then slow and crashy". Done, see Established.
 
 ## Established
 
@@ -39,12 +40,12 @@ Owner's rules (verbatim where quoted):
 - "PR is like a free puppy. When you get one, you own it": follow up on your PRs; the owner merges.
 - Private: the owner's e-mail, uploaded backups and logs are never committed or sent anywhere; the debug keystore lives only in the Actions secret.
 
-Branches (heads on 2026-12-11):
-- Client: `dev` = upstream `7cdb1ff` (5.6.2 and later; the video page is Java again, no Compose lists), never committed to. `enhancements/base` `8aba07d` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
+Branches (heads on 2026-12-15):
+- Client: `dev` = upstream `110db45` (5.6.2 and later), never committed to. `enhancements/base` `6569827` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
 - Client PRs (branch -> base): #2 group-sort, #3 queue-guard, #4 default-open-action (on #3), #5 keep-position, #6 release-views, #7 group-dialog, #8 tls-checks, #9 crash-fixes, #10 backup-safety, #11 subscription-scale, #12 player-memory, #13 download-fixes, #14 crash-fixes-more (on #9), #15 feed-live-update (on #11), #16 refresh-cooldown (on #15). All others target `enhancements/integration`.
-- `build/device-test` `0016e30`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-cooldown. Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
-- Extractor: `main` = upstream `39dd1d5`; `enhancements/base` `be51098`; integration = base; `fix/keep-tls-checks` `9da2ef2` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
-- PipePipe: `main` = upstream `84ab76c`; Issues on (findings filed 2026-11-16 as 1-23).
+- `build/device-test` `0666077`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-cooldown. Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
+- Extractor: `main` = upstream `81fe8ef`; `enhancements/base` `4856ef6`; integration = base; `fix/keep-tls-checks` `6c8d780` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
+- PipePipe: `main` = upstream `ad91577`; Issues on (findings filed 2026-11-16 as 1-23).
 - Rulesets (owner-made): client "Default" (dev), "dev PR", "CI" (integration and `feature/**` require `layers` and `unit-tests`, admin bypass); extractor "Default", "main PR", "CI" (`extractor-tests`).
 
 Build and test:
@@ -55,11 +56,14 @@ Device diagnostics (owner's GrapheneOS phone, package `InfinityLoop1309.NewPipeE
 - ACRA catches app crashes, so they are not in `adb logcat -b crash`. Use `adb shell dumpsys activity exit-info <package>`; ANR stacks: `adb shell dumpsys dropbox --print data_app_anr`.
 - Logs: `adb logcat -G 64M` first, then `adb logcat -b events,system,main -d > kill.txt`.
 
-"Updating channels doesn't seem to work" (2026-12-11, read on `924c900`, nothing run, no log from the owner):
-- No defect found in the fork's lines on the refresh path (cooldown rule, refresh log, live update, on-screen gate, list updates).
-- Upstream at `80661a4`, fixed by this sync: the group editor's channel picker listed only channels already in the group (`FeedGroupDialogViewModel.kt:39` -> `SubscriptionManager.getSubscriptions`; fixed by `5137852`). The feed refresh made 2-4 requests per YouTube channel (every tab), one failed tab failed the channel, and `delay()` without a scheduler ran the fetches on computation threads (fixed by `c3ec541`, `68f2e48`, `7ba6f34`). Side effect of `c3ec541`: shorts and livestream tabs are no longer fetched for the feed and the setting for it is gone.
-- Fork behaviour that is as specified but silent: a pull on group B while group A refreshes is dropped without a sign (feed-live-update AC-11); a refresh in which every channel is in cooldown shows only an 8 s message. No fork line on this path logs.
-- To tell the cases apart on the phone: `adb logcat -d -v threadtime | grep -E "FeedLoadService|FeedLoadManager"` after one pull (`onStartCommand` = the pull arrived; `Failed to extract from channel ...` per failed channel; `AntiBotException`/429 = rate limit), and `adb exec-out run-as <package> cat shared_prefs/<package>_preferences.xml | grep -E "feed_update_threshold_key|enh_refresh_cooldown"`.
+Review of build `0016e30` (2026-12-15, source only, no log or stack trace from the phone; the owner: fine for four days, slow and crashy from the morning of 2026-12-15, same pattern with an earlier build):
+- No time bomb, date or use-count check, hidden network call or unbounded state in the fork: every added line outside `enhancements/` is marked, build files unchanged, the only clock reads are `LazySeekbarPreviews.kt:165`, `SkipReports.kt:33` and the cooldown's `now`. With default settings the fork sends no more requests than upstream.
+- Best-supported cause, unproven: that build loads each YouTube channel with an anonymous InnerTube `browse` POST, 6 in parallel, no pause, ~1600 per "All" refresh, and every failed channel is retried by every later refresh (no backoff). Upstream moved all users to the RSS path on 2026-12-13 (`86ac238`, with a settings migration) and calls the channel-page path a blocking risk. While blocked, the extractor repeats up to three extra requests per channel under a static lock (`YoutubeParsingHelper.java:696-730`). This sync has the RSS default.
+- That build misreads several rejections as "channel gone" and offers Unsubscribe (`FeedFragment.kt:856-882,938-976`); fixed upstream by `ba1a8d5`/`110db45`, in this sync.
+- Crash candidates, none confirmed: fork, a synchronous list update during a refresh racing a pending `updateAsync` (`feedliveupdate/FeedListUpdate.kt:44-48`); upstream, the feed page's stream has no error handler (`FeedViewModel.kt:74`). An oversized error list is ruled out (20 traces max).
+- Fork cost that is constant from day one: during a refresh the list query reruns per stored batch (at most every 2.12 s) and up to 500 rows are diffed on the main thread.
+- To confirm on the phone: refresh a small group, then `adb logcat -d -v time -s FeedLoadManager:* FeedLoadService:* UndeliveredErrors:* App:* AndroidRuntime:*` (`ReCaptchaException`/`AntiBotException` = throttled, `ParsingException` = changed response); a crash: `adb shell dumpsys activity exit-info <package>` and the ACRA report.
+- Earlier reading (2026-12-11): the group editor's picker bug and the 2-4 requests per channel were upstream's and are fixed; a pull while another refresh runs is dropped silently (what `refresh-queue` changes).
 
 Findings of 2026-11-27 (from the owner's logs):
 - ANRs: Groupie 2.10.1 `Section.update` is quadratic (`DiffCallback` -> `GroupUtils.getItem` walks the list); 1600 subscriptions took ~3 s per update in the debug build (ANR stack 24.11 15:03). Fixed by subscription-scale AC-8 (Subscriptions tab) and AC-9 (group editor `FeedGroupDialog.kt:367`, group page `SubscriptionListFragment.kt:216`) with `enhancements/subscriptionscale/SectionUpdate.kt`.
@@ -71,16 +75,16 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Changes
 
-- Sync of 2026-12-11: every client branch (`enhancements/base`, `docs/handover`, the 15 `feature/*`, `build/device-test`), every extractor branch and PipePipe `docs/handover` rebased onto the new upstream. Seven client features were adapted (Plan step 3). PRs keep their numbers.
-- Sync of 2026-11-30: all branches rebased, no conflicts.
-- Handover bootstrap (2026-11-27): client PR mselin/PipePipeClient#17 into `enhancements/base`; extractor PR mselin/PipePipeExtractor#2; PipePipe PR mselin/PipePipe#28 into `main`. The redirect links resolve once #17 is merged.
+- Sync of 2026-12-15: all client, extractor and PipePipe branches rebased onto the new upstream; five client features adapted (Plan step 1). PRs keep their numbers.
+- `feature/refresh-queue` (on `feature/refresh-cooldown`, no PR yet): spec, plan, tests; head `7641938`.
+- Sync of 2026-12-11: video-page hooks moved to Java, Compose hooks dropped, feed-live-update adapted to upstream's own "list stays visible".
+- Handover bootstrap (2026-11-27): client PR mselin/PipePipeClient#17, extractor PR mselin/PipePipeExtractor#2, PipePipe PR mselin/PipePipe#28.
 
 ## Verification
 
-- Local, `build/device-test` `0016e30` with the extractor on `9da2ef2`: 1982 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs (5.6.2) built. `check-layers.sh origin/dev` and `--open-questions` pass on device-test; the layer check passes on each adapted branch against its parent.
-- Extractor: old -> new diff = upstream's diff (patch-id) on all three branches.
-- CI and the device-build draft after the push: `layers` and `unit-tests` passed on all 17 client branches, `extractor-tests` on the 3 extractor branches (one run on `fix/keep-tls-checks` failed resolving Gradle plugins and was re-run). Draft `device-test-20261211-1020-0016e30`: certificate SHA-256 `da396bcc...b136c8a`, `classes.dex` identical to the local build.
-- Unverified on a device: everything adapted in this sync (queue-guard P1-P6, keep-position F1 and crash-fixes-more C1d on the Java video page; the feed during a refresh on top of upstream's new page); AC-8 and AC-9 of subscription-scale; the device checklists of all features.
+- Local, `build/device-test` `0666077` with the extractor on `6c8d780`: 1982 unit tests, 2 skipped, 0 failed; androidTest sources compile; debug APKs built. `check-layers.sh origin/dev` passes; each adapted branch passes against its parent.
+- CI and the device-build draft after the push: pending when this was written; check the Actions runs of the heads above.
+- Not run: the `refresh-queue` tests (no code yet). Unverified on a device: everything adapted in the syncs of 2026-12-11 and 2026-12-15; the review's cause (needs the log above).
 
 ## Dead ends
 
@@ -89,15 +93,16 @@ Findings of 2026-11-27 (from the owner's logs):
 - Repository settings, releases and remote branch deletion are refused from a session; the owner does them in the UI.
 - The device-build secret must be an Actions secret, not an Agents secret.
 - A 16 MB log buffer covers ~15 minutes of the debug build. Dropbox ANR entries often lack Java stacks ("tombstoned reported failure").
+- A new container starts with an empty Gradle cache and Maven Central answers 429: retry in a loop (each try caches more), set `ANDROID_HOME=/opt/android-sdk`, and symlink the extractor as `../PipePipeExtractor` next to the worktrees. CI can fail the same way on plugin resolution; re-run the job.
 - Rebasing a child onto a recomputed merge-base after the parent moved caused add/add conflicts; use the parent's old head.
 
 ## Next
 
-Feature `refresh-queue` (owner, 2026-12-11: "write the spec, queue it", then "yes, go on to the plan"; the owner also reports that the refresh works well on build `0016e30`): branch `feature/refresh-queue` on `feature/refresh-cooldown`, spec `0670058` (accepted), plan `ce90504`, pushed, no PR yet. Next action: the owner answers Q1-Q3 in `enhancements/refresh-queue/questions.md` (or accepts the working assumptions); the answers go into a `spec(refresh-queue):` commit, then the Tests layer.
+Owner: install the newest `device-test-*` draft (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
 
-Owner: install draft `device-test-20261211-1020-0016e30` (drafts are only visible when signed in to GitHub as the repo owner) and try one refresh at a time; if a single refresh still does nothing, capture the log in Established.
+Next action here: the Code layer of `refresh-queue` when the owner asks for it (plan sections 2-8 and the amendment; tests are in place).
 
-Candidate next tasks: keep-position for starts after a close and for Android Auto; the upstream `setRecovery` wrong-item position; refresh `enhancements/TODO.md` and `PROCESS.md`; the native memory use.
+Candidate next tasks: the list-update race of `FeedListUpdate.kt:44-48` (make the refresh-time update asynchronous too, or cancel the pending one); a backoff for channels that fail repeatedly; keep-position for starts after a close and for Android Auto; refresh `enhancements/TODO.md` and `PROCESS.md`.
 
 ## Subagent files
 
