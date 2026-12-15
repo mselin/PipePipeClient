@@ -19,3 +19,14 @@ message, but not the error list and not the highlighting of that refresh.
 AC-6 lists two "not kept" messages (already running, already waiting). AC-3 has a third
 case: a group's request is not kept because "All" is waiting. Working assumption: its own
 message, "A refresh of all channels is already waiting. It includes this feed."
+
+## A1 spec
+Accepted by the owner on 2026-12-15. AC-7 now names the exception: on a page that shows the
+running refresh's results the line says waiting and the indicator stays on.
+
+## A2 spec
+Accepted by the owner on 2026-12-15. AC-10 now says what a page that was not on screen keeps
+and what it loses, and names the wait of up to 3 seconds.
+
+## A3 spec
+Accepted by the owner on 2026-12-15. AC-6 has the third message.
