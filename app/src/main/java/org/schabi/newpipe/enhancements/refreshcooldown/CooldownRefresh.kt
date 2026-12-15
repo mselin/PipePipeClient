@@ -3,6 +3,7 @@ package org.schabi.newpipe.enhancements.refreshcooldown
 import android.content.Context
 import android.os.SystemClock
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
+import org.schabi.newpipe.enhancements.refreshqueue.EndReports
 import java.time.OffsetDateTime
 
 /**
@@ -28,10 +29,11 @@ class CooldownRefresh(
     @Volatile private var nowMillis = 0L
     @Volatile private var globalSeconds = 0
     @Volatile private var skipped: List<Long> = emptyList()
+    @Volatile private var loaded = 0
 
     init {
-        // a new manual refresh: what an earlier one skipped is no longer offered
-        if (!ignore) SkipReports.app.clear()
+        // a new manual refresh of this feed: what its last one skipped is no longer offered
+        if (!ignore) EndReports.app.clear(groupId)
     }
 
     /**
@@ -56,11 +58,12 @@ class CooldownRefresh(
             )
         }
         skipped = selection.skipped
+        loaded = selection.load.size
         return selection.load
     }
 
     /** The loading has ended: the skipped channels become the report for the feed's page (none skipped: no report). */
     fun done() {
-        if (!ignore) SkipReports.app.publish(groupId, skipped, SystemClock.elapsedRealtime())
+        if (!ignore) EndReports.app.publish(groupId, skipped, loaded, SystemClock.elapsedRealtime())
     }
 }
