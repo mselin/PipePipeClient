@@ -118,8 +118,8 @@ class NewFilesSourceTest {
         assertMentions("AC-8", name, "fun done()", "plan 5.1")
         assertMentionsOnce("AC-5", name, "plusYears(100)", "plan 5.1: with that threshold upstream's query returns the whole scope")
         assertMentions("AC-11", name, "toEpochMilli()", "plan 5.1: `now` in milliseconds, as the stored times")
-        assertMentionsOnce("AC-8", name, "SkipReports.app.clear()", "plan 6.1: the start of a manual refresh clears the earlier report")
-        assertMentionsOnce("AC-8", name, "SkipReports.app.publish(", "plan 6.1: `done()` publishes the skipped ids")
+        assertMentionsOnce("AC-8", name, "EndReports.app.clear(groupId)", "plan 6.1, since refresh-queue per feed: the start of a manual refresh clears the feed's earlier report")
+        assertMentionsOnce("AC-8", name, "EndReports.app.publish(", "plan 6.1: `done()` publishes the skipped ids")
         assertMentions("AC-8", name, "SystemClock.elapsedRealtime()", "plan 5.1: the report's time")
         assertMentionsOnce("AC-9", name, "CooldownRules.forced(", "plan 5.1: \"Refresh anyway\"")
         assertMentionsOnce("AC-5", name, "CooldownRules.select(", "plan 5.1: the cooldown decision")
@@ -177,7 +177,7 @@ class NewFilesSourceTest {
         val name = "SkippedMessageUi.kt"
         assertMentions("AC-8", name, "object SkippedMessageUi", "plan 6.2")
         assertMentions("AC-8", name, "fun offer(fragment: Fragment, groupId: Long, afterErrors: Boolean)", "plan 6.2")
-        assertMentionsOnce("AC-8", name, "SkipReports.app.take(", "plan 6.2: taken once, when the message is shown")
+        assertMentionsOnce("AC-8", name, "EndReports.app.take(", "plan 6.2: taken once, when the message is shown")
         assertMentions("AC-8", name, "postDelayed", "plan 6.2: after upstream's error message")
         assertMentions("AC-8", name, "SkipReports.ERROR_MESSAGE_WAIT_MILLIS", "plan 6.2")
         assertMentions("AC-8", name, "SkipReports.MESSAGE_MILLIS", "plan 6.2: the message goes away by itself")
@@ -194,7 +194,7 @@ class NewFilesSourceTest {
         val squeezed = Sources.squeeze(code("AC-8", name))
         assertTrue(
             "AC-8: the report is taken only after the page was found on screen (`isResumed` before `take`)",
-            squeezed.indexOf("isResumed") in 0 until squeezed.indexOf("SkipReports.app.take(")
+            squeezed.indexOf("isResumed") in 0 until squeezed.indexOf("EndReports.app.take(")
         )
     }
 
