@@ -43,7 +43,7 @@ Owner's rules (verbatim where quoted):
 Branches (heads on 2026-12-15):
 - Client: `dev` = upstream `110db45` (5.6.2 and later), never committed to. `enhancements/base` `6569827` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
 - Client PRs (branch -> base): #2 group-sort, #3 queue-guard, #4 default-open-action (on #3), #5 keep-position, #6 release-views, #7 group-dialog, #8 tls-checks, #9 crash-fixes, #10 backup-safety, #11 subscription-scale, #12 player-memory, #13 download-fixes, #14 crash-fixes-more (on #9), #15 feed-live-update (on #11), #16 refresh-cooldown (on #15). All others target `enhancements/integration`.
-- `build/device-test` `85c77aa`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-queue (which contains refresh-cooldown). Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a draft pre-release (newest 5 kept), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
+- `build/device-test` `892c4ee`: reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-queue (which contains refresh-cooldown). Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a public pre-release with a tag `device-test-<date>-<commit>` (owner's decision 2026-12-16; newest 5 kept, older ones removed with their tags; workflow change is on `enhancements/base`, feature branches still sit on the older base until the next sync), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
 - Extractor: `main` = upstream `81fe8ef`; `enhancements/base` `4856ef6`; integration = base; `fix/keep-tls-checks` `6c8d780` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
 - PipePipe: `main` = upstream `ad91577`; Issues on (findings filed 2026-11-16 as 1-23).
 - Rulesets (owner-made): client "Default" (dev), "dev PR", "CI" (integration and `feature/**` require `layers` and `unit-tests`, admin bypass); extractor "Default", "main PR", "CI" (`extractor-tests`).
@@ -99,7 +99,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install draft `device-test-20261215-0934-85c77aa` (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
+Owner: install public pre-release `device-test-20261216-1546-892c4ee` (same app code as `85c77aa`) (RSS feed path by default). If refresh is still slow or the app crashes, capture the log named in Established before anything else; do not press Unsubscribe on a "Could not load feed" dialog while refresh misbehaves.
 
 Next action here: follow the `refresh-queue` PR and the device-build draft of `85c77aa`; then the owner's device checklist (plan section 10): pull on group A then B (message, waiting line, notification count), pull twice (already waiting), Cancel, leave the app mid-queue, pull inside the cooldown ("Nothing refreshed" with Refresh anyway).
 
