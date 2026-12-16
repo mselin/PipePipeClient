@@ -1,7 +1,7 @@
 name: Device build
 
-# Builds the debug APK of build/device-test and attaches it to a draft pre-release.
-# Draft releases are visible only to people with write access to the repository.
+# Builds the debug APK of build/device-test and attaches it to a public pre-release, so the
+# download link works without signing in. Each build creates a tag device-test-<date>-<commit>.
 on:
   workflow_dispatch:
   push:
@@ -73,7 +73,7 @@ jobs:
           fi
           echo "::notice::$(basename "$apk") carries the device-test key ($actual)"
 
-      - name: Draft pre-release with the APK
+      - name: Pre-release with the APK
         working-directory: PipePipeClient
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,7 +83,7 @@ jobs:
           tag="device-test-$(date -u +%Y%m%d-%H%M)-$short"
           cp "$apk" "PipePipe-device-test-$short-arm64-v8a-debug.apk"
           gh release create "$tag" "PipePipe-device-test-$short-arm64-v8a-debug.apk" \
-            --draft --prerelease --target "$GITHUB_SHA" \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "Device test $short" \
             --notes "Debug build of build/device-test at $short, arm64-v8a. Signed with the device-test debug key, so it installs over earlier device builds."
 
@@ -91,6 +91,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,createdAt \
-            --jq '[.[] | select(.isDraft and (.tagName | startswith("device-test-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-          while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes; done
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("device-test-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
