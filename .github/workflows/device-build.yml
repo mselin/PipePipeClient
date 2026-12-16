@@ -91,6 +91,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("device-test-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
-          while read -r old; do gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
+          # a draft from before the switch has no tag to remove
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,createdAt \
+            --jq '[.[] | select(.tagName | startswith("device-test-"))] | sort_by(.createdAt) | reverse | .[5:] | .[] | "\(.tagName) \(.isDraft)"' |
+          while read -r old draft; do
+            if [ "$draft" = true ]; then
+              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes
+            else
+              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            fi
+          done
