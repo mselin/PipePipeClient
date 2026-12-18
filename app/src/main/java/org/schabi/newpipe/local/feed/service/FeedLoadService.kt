@@ -82,6 +82,7 @@ class FeedLoadService : Service() {
             )
         }
 
+        if (intent != null) org.schabi.newpipe.enhancements.refreshqueue.QueueService.arrived(intent, loadingDisposable != null) // ENH:refresh-queue
         if (intent == null || loadingDisposable != null) {
             return START_NOT_STICKY
         }
@@ -90,7 +91,7 @@ class FeedLoadService : Service() {
         setupBroadcastReceiver()
 
         val groupId = intent.getLongExtra(EXTRA_GROUP_ID, FeedGroupEntity.GROUP_ALL_ID)
-        loadingDisposable = feedLoadManager.startLoading(groupId)
+        loadingDisposable = feedLoadManager.startLoading(groupId, cooldownForced = intent.getLongArrayExtra(org.schabi.newpipe.enhancements.refreshcooldown.SkipReports.EXTRA_FORCED)) // ENH:refresh-cooldown
             .observeOn(AndroidSchedulers.mainThread())
             .doOnSubscribe {
                 startForeground(NOTIFICATION_ID, notificationBuilder.build())
@@ -112,6 +113,7 @@ class FeedLoadService : Service() {
 
     private fun stopService() {
         disposeAll()
+        if (org.schabi.newpipe.enhancements.refreshqueue.QueueService.continueWith(this) { loadingDisposable = null; feedLoadManager = FeedLoadManager(this); onStartCommand(it, 0, 0) }) return // ENH:refresh-queue
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -202,6 +204,7 @@ class FeedLoadService : Service() {
             }
         }
 
+        notificationBuilder.setSubText(org.schabi.newpipe.enhancements.refreshqueue.QueueService.waitingText(this)) // ENH:refresh-queue
         notificationManager.notify(NOTIFICATION_ID, notificationBuilder.build())
     }
 
@@ -215,6 +218,7 @@ class FeedLoadService : Service() {
         broadcastReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == ACTION_CANCEL) {
+                    org.schabi.newpipe.enhancements.refreshqueue.QueueService.cancelled() // ENH:refresh-queue
                     feedLoadManager.cancel()
                 }
             }
