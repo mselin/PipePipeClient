@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit
 class SubscriptionViewModel(application: Application) : AndroidViewModel(application) {
     private var feedDatabaseManager: FeedDatabaseManager = FeedDatabaseManager(application)
     private var subscriptionManager = SubscriptionManager(application)
+    private val onScreenGate = org.schabi.newpipe.enhancements.subscriptionscale.OnScreenGate() // ENH:subscription-scale
+    private val channelItems = org.schabi.newpipe.enhancements.subscriptionscale.ReusingMapper<org.schabi.newpipe.enhancements.subscriptionscale.SubscriptionRow, ChannelItem>({ it.uid }) { ChannelItem(it.toChannelInfoItem(), it.uid, ChannelItem.ItemVersion.MINI) } // ENH:subscription-scale
 
     private val mutableStateLiveData = MutableLiveData<SubscriptionState>()
     private val mutableFeedGroupsLiveData = MutableLiveData<List<Group>>()
@@ -62,6 +64,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
     fun getCurrentSearchQuery(): String {
         return searchQuery.value ?: ""
     }
+    fun setOnScreen(onScreen: Boolean) = onScreenGate.setOnScreen(onScreen) // ENH:subscription-scale
 
     fun updateSortMode(mode: SortMode) {
         if (mode == sortMode) return
@@ -101,6 +104,7 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
 
 
     private var feedGroupItemsDisposable = feedDatabaseManager.groups()
+        .let { onScreenGate.gate(it) } // ENH:subscription-scale
         .throttleLatest(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
         .map { it.map(::FeedGroupCardItem) }
         .subscribeOn(Schedulers.io())
@@ -110,10 +114,10 @@ class SubscriptionViewModel(application: Application) : AndroidViewModel(applica
         )
 
     private val stateItemsDisposable = Flowable.combineLatest(
-        subscriptionManager.subscriptions()
+        org.schabi.newpipe.enhancements.subscriptionscale.SubscriptionRows.listing(subscriptionManager.subscriptionTable().getAllRows(), onScreenGate) // ENH:subscription-scale
             .throttleLatest(DEFAULT_THROTTLE_TIMEOUT, TimeUnit.MILLISECONDS)
             .map { entities ->
-                entities.map { ChannelItem(it.toChannelInfoItem(), it.uid, ChannelItem.ItemVersion.MINI) }
+                channelItems.map(entities) // ENH:subscription-scale
             },
         sortModes
     ) { items, mode -> items to mode }
