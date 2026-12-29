@@ -31,9 +31,9 @@ Owner's rules (verbatim where quoted):
 - Private: the owner's e-mail, uploaded backups and logs are never committed or sent anywhere; the debug keystore lives only in the Actions secret.
 
 Branches (heads on 2026-12-26):
-- Client: `dev` = upstream `5c0c1cc`, never committed to. `enhancements/base` `c2b1508` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
+- Client: `dev` = upstream `61f7579`, never committed to. `enhancements/base` `d9f2f1e` = dev + CI, `enhancements/` docs and tools; `enhancements/integration` = base.
 - Client PRs (branch -> base): #2 group-sort, #3 queue-guard, #4 default-open-action (on #3), #5 keep-position, #6 release-views, #7 group-dialog, #8 tls-checks, #9 crash-fixes, #10 backup-safety, #11 subscription-scale, #12 player-memory, #13 download-fixes, #14 crash-fixes-more (on #9), #15 feed-live-update (on #11), #16 refresh-cooldown (on #15), #18 refresh-queue (on #16). All others target `enhancements/integration`.
-- `build/device-test` `d375aff` (pre-release `device-test-20261226-0922-d375aff`): reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-queue (which contains refresh-cooldown). Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a public pre-release with a tag `device-test-<date>-<commit>` (owner's decision 2026-12-16; newest 5 kept, older ones removed with their tags; workflow change is on `enhancements/base`, feature branches still sit on the older base until the next sync), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
+- `build/device-test` `ca21492` (pre-release `device-test-20261229-*-ca21492`): reset to base, then merge in order group-sort, default-open-action, keep-position, release-views, group-dialog, backup-safety, tls-checks, crash-fixes-more, player-memory, download-fixes, refresh-queue (which contains refresh-cooldown). Rebuilt, never rebased. A push runs `.github/workflows/device-build.yml`: APK as a public pre-release with a tag `device-test-<date>-<commit>` (owner's decision 2026-12-16; newest 5 kept, older ones removed with their tags; workflow change is on `enhancements/base`, feature branches still sit on the older base until the next sync), signed with the Actions secret keystore, certificate SHA-256 `da396bcc...b136c8a`.
 - Extractor: `main` = upstream `8c06357`; `enhancements/base` `be19634`; integration = base; `fix/keep-tls-checks` `8e4f961` (PR #1 into integration); `build/device-test` = that fix. CI job `extractor-tests`.
 - PipePipe: `main` = upstream `df5617e`; Issues on (findings filed 2026-11-16 as 1-23).
 - Rulesets (owner-made): client "Default" (dev), "dev PR", "CI" (integration and `feature/**` require `layers` and `unit-tests`, admin bypass); extractor "Default", "main PR", "CI" (`extractor-tests`).
@@ -65,12 +65,14 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Changes
 
+- Sync of 2026-12-29: client `dev` `5c0c1cc` -> `61f7579` (one commit, `fix: crashes caused by missing or failed thumbnails`, 3 files without marked lines); extractor and PipePipe unchanged. All client branches rebased clean, nothing adapted. Old heads: local `refs/presync-20261229/*`.
 - Sync of 2026-12-26: all client, extractor and PipePipe branches rebased onto the new upstream; eight client features adapted (Plan step 1). PRs keep their numbers.
 - Earlier syncs: 2026-12-23 (v5.7.1; `SubscriptionViewModel.kt` hooks inside upstream's `combineLatest`), 2026-12-18 (v5.7.0), 2026-12-15 (five features adapted, `refresh-queue` written), 2026-12-11 (video-page hooks moved to Java, feed-live-update adapted to upstream's own "list stays visible").
 - Handover bootstrap (2026-11-27): client PR mselin/PipePipeClient#17, extractor PR mselin/PipePipeExtractor#2, PipePipe PR mselin/PipePipe#28.
 
 ## Verification
 
+- Sync of 2026-12-29, local, `build/device-test` `ca21492` with the extractor on `8e4f961`: 2033 unit tests, 2 skipped, 0 failed; androidTest sources compile; APKs built; layer check and open-questions check pass.
 - Sync of 2026-12-26, local, `build/device-test` `d375aff` with the extractor on `8e4f961`: 2033 unit tests (6 fewer: tests of removed upstream code went), 2 skipped, 0 failed; androidTest sources compile; APKs built; layer check and open-questions check pass.
 - Push at most 3 branches per `git push`, or GitHub creates no push events and CI does not start; otherwise start runs with `gh api -X POST repos/<o>/<r>/actions/workflows/<file>/dispatches -f ref=<branch>`. CI flakes on dependency or plugin downloads: re-run the job.
 - CI after the sync of 2026-12-26: `layers` and `unit-tests` passed on base, `docs/handover` and all 17 feature branches at the first try; `extractor-tests` on the extractor branches. Public pre-release `device-test-20261226-0922-d375aff`: anonymous download works, certificate SHA-256 `da396bcc...b136c8a`; 36 of 39 dex files identical to the local build. `classes7`/`classes13` differ as before (lambda-class numbering, one debug parameter name); `classes22` differs in one instruction of upstream's `MissingPluginHelper$Missing.<clinit>` (the Compose `$stable` hint: constant in CI's clean build, field read in the local incremental build).
@@ -88,7 +90,7 @@ Findings of 2026-11-27 (from the owner's logs):
 
 ## Next
 
-Owner: install the newest public pre-release `device-test-20261226-*` (releases page) and run the device checklist: long-press a video (details entry, enqueue, background, popup), multi-select -> add to playlist and leave the page; refresh a group (list fills in, final list at the end, skipped message with Refresh anyway); pull on group A then B (waiting line, B starts about half a second after A ends), Cancel; a download interrupted and resumed.
+Owner: install the newest public pre-release `device-test-20261229-*` (releases page) and run the device checklist: long-press a video (details entry, enqueue, background, popup), multi-select -> add to playlist and leave the page; refresh a group (list fills in, final list at the end, skipped message with Refresh anyway); pull on group A then B (waiting line, B starts about half a second after A ends), Cancel; a download interrupted and resumed.
 
 Next action here: follow the open PRs (2-18 in the client fork) and the CI of this sync.
 
