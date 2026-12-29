@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="enh_refresh_queue_waits_behind">Refreshing %1$s first. This feed is refreshed after it.</string>
+    <string name="enh_refresh_queue_waits">Another refresh is running. This feed is refreshed after it.</string>
+    <string name="enh_refresh_queue_already_running">This feed is already being refreshed.</string>
+    <string name="enh_refresh_queue_already_waiting">This feed is already waiting to be refreshed.</string>
+    <string name="enh_refresh_queue_all_waiting">A refresh of all channels is already waiting. It includes this feed.</string>
+    <string name="enh_refresh_queue_line_waiting">Waiting for another refresh to finish</string>
+    <plurals name="enh_refresh_queue_notification_waiting">
+        <item quantity="one">%d more waiting</item>
+        <item quantity="other">%d more waiting</item>
+    </plurals>
+    <plurals name="enh_refresh_queue_nothing_refreshed">
+        <item quantity="one">Nothing refreshed: %d channel was refreshed recently</item>
+        <item quantity="other">Nothing refreshed: all %d channels were refreshed recently</item>
+    </plurals>
+</resources>
