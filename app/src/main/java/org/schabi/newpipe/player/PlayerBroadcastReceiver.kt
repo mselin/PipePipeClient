@@ -93,7 +93,7 @@ class PlayerBroadcastReceiver(private val player: Player) {
             VideoDetailFragment.ACTION_SEEK_TO -> {
                 player.seekTo(intent.getIntExtra("Timestamp", 0) * 1000L)
                 if (player.progressController.wasPlaying) {
-                    player.simpleExoPlayer.play()
+                    if (player.isLiveIdle()) player.play() else player.simpleExoPlayer.play() // ENH:crash-fixes
                 }
             }
             VideoDetailFragment.ACTION_VIDEO_FRAGMENT_RESUMED -> {
