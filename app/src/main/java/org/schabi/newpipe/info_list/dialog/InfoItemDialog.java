@@ -152,6 +152,7 @@ public final class InfoItemDialog {
             }
             entries.addAll(customEntries);
             entries.addAll(remaining);
+            org.schabi.newpipe.enhancements.queueguard.QueueGuard.addStreamDetailsEntry(target.getFragment(), entries); // ENH:queue-guard
             return new InfoItemDialog(activity, target.getFragment(), infoItem, entries);
         }
 
