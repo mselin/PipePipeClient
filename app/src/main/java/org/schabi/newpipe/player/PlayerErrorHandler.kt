@@ -109,6 +109,7 @@ class PlayerErrorHandler(private val player: Player) {
 
     fun onPlayerError(error: PlaybackException) {
         Log.e(Player.TAG, "ExoPlayer - onPlayerError() called with:", error)
+        org.schabi.newpipe.enhancements.keepposition.KeepPosition.onErrorBegin(player) // ENH:keep-position
         val causes = generateSequence(error.cause) { it.cause }.take(16).toList()
         val item = player.playQueue?.item
         val status = causes.filterIsInstance<InvalidResponseCodeException>().firstOrNull()
