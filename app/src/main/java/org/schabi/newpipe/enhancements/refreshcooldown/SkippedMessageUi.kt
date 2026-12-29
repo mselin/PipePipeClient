@@ -7,6 +7,9 @@ import android.os.SystemClock
 import androidx.fragment.app.Fragment
 import com.google.android.material.snackbar.Snackbar
 import org.schabi.newpipe.R
+import org.schabi.newpipe.enhancements.refreshqueue.EndReport
+import org.schabi.newpipe.enhancements.refreshqueue.EndReports
+import org.schabi.newpipe.enhancements.refreshqueue.QueueTexts
 import org.schabi.newpipe.local.feed.service.FeedLoadService
 
 /**
@@ -21,13 +24,16 @@ object SkippedMessageUi {
     fun offer(fragment: Fragment, groupId: Long) {
         val view = fragment.view ?: return
         if (!fragment.isResumed) return
-        val report = SkipReports.app.take(groupId, SystemClock.elapsedRealtime()) ?: return
+        val report = EndReports.app.take(groupId, SystemClock.elapsedRealtime()) ?: return
         // no suitable parent view: no message
         runCatching {
             val context = view.context
             Snackbar.make(
                 view,
-                context.resources.getQuantityString(R.plurals.enh_refresh_cooldown_skipped, report.count, report.count),
+                context.resources.getQuantityString(
+                    if (QueueTexts.nothingRefreshed(report)) R.plurals.enh_refresh_queue_nothing_refreshed else R.plurals.enh_refresh_cooldown_skipped,
+                    report.count, report.count
+                ),
                 SkipReports.MESSAGE_MILLIS
             )
                 .setActionTextColor(Color.YELLOW)
@@ -38,14 +44,14 @@ object SkippedMessageUi {
 
     /**
      * What the page's own refresh does, plus the ids: the loader then loads exactly these
-     * channels of the feed. A start during a running refresh is dropped by the service together
-     * with its ids.
+     * channels of the feed. A start during a running refresh waits for it (refresh-queue) and
+     * keeps its ids.
      */
-    private fun refreshAnyway(context: Context, report: SkipReport) {
+    private fun refreshAnyway(context: Context, report: EndReport) {
         context.startService(
             Intent(context, FeedLoadService::class.java)
                 .putExtra(FeedLoadService.EXTRA_GROUP_ID, report.groupId)
-                .putExtra(SkipReports.EXTRA_FORCED, report.subscriptionIds.toLongArray())
+                .putExtra(SkipReports.EXTRA_FORCED, report.skipped.toLongArray())
         )
     }
 }
